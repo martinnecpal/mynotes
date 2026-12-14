@@ -91,6 +91,27 @@ export ANDROID_HOME=/opt/android-sdk
   testovacie vydanie sa po zatvorení PR zmaže samo.
 - `versionCode` dosadzuje CI (100 + číslo behu), ručne meň iba `versionName` (pri nových funkciách).
 
+## Lokálny vývoj s tabletom (Ubuntu + Claude Code v termináli)
+
+Používateľ má počítač s Ubuntu; tablet je pripojený cez adb (Bezdrôtové ladenie).
+Toto je najrýchlejší cyklus – Claude vidí obrazovku tabletu aj logy.
+
+- **Dve aplikácie v tablete:**
+  - `sk.peropoznamky` – ostrá, používateľove skutočné poznámky, podpísaná release kľúčom (z CI).
+  - `sk.peropoznamky.debug` – „Pero Poznámky DEBUG“ (červenkastá ikona), lokálny debug kľúč, testovacie dáta.
+- Pomocný skript `scripts/tablet.sh`:
+  - `run` – zostaví, nainštaluje a spustí DEBUG verziu
+  - `shot [súbor]` – screenshot tabletu (predvolene `build/tablet.png`), potom ho prečítaj nástrojom Read
+  - `log` / `crash` – log bežiacej DEBUG aplikácie / posledné pády
+  - `pr <číslo>` – nainštaluje podpísané testovacie APK z PR do ostrej aplikácie
+- **Nikdy** neodinštaluj `sk.peropoznamky` a neinštaluj doň lokálne zostavené APK (iný podpis → nutnosť
+  odinštalovať → strata poznámok). DEBUG verziu môžeš mazať a preinštalovať voľne
+  (`adb uninstall sk.peropoznamky.debug`, `adb shell pm clear sk.peropoznamky.debug`).
+- Postup pri zmene UI: `scripts/tablet.sh run` → `scripts/tablet.sh shot` → pozri obrázok → uprav.
+  Písanie perom (tlak, oneskorenie) cez adb nasimulovať nejde – to musí vyskúšať používateľ.
+- Lokálne treba JDK 17+ a Android SDK (`ANDROID_HOME`, `local.properties`); ak chýba, nainštaluj
+  ho rovnako ako v cloude (príkazy vyššie), so súhlasom používateľa.
+
 ## Vydanie novej verzie
 
 1. Pri nových funkciách zvýš `versionName` v `app/build.gradle.kts` (`versionCode` rieši CI).

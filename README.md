@@ -28,6 +28,10 @@ Poznámky sa ukladajú automaticky do tabletu (súbory `.ppn` v úložisku aplik
 
 ## Vývoj
 
+Testovacia verzia **Pero Poznámky DEBUG** sa inštaluje vedľa ostrej (iné ID balíka, vlastné poznámky).
+S tabletom pripojeným cez adb: `scripts/tablet.sh run` (zostaviť a spustiť), `shot` (screenshot),
+`log`, `crash`, `pr <číslo>` (testovacie APK z PR).
+
 - Kotlin, Jetpack Compose, [Jetpack Ink](https://developer.android.com/jetpack/androidx/releases/ink) 1.0
 - `./gradlew assembleRelease` – APK, `./gradlew testDebugUnitTest` – testy
 - Podpis: súbor `keystore.properties` (nie je v gite), inak debug kľúč
