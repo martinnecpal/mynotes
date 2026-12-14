@@ -45,7 +45,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material.icons.filled.ZoomOutMap
+import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -84,10 +84,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sk.peropoznamky.Exporter
+import sk.peropoznamky.MiniMapView
 import sk.peropoznamky.NoteCanvasView
 import sk.peropoznamky.NotesViewModel
 import sk.peropoznamky.Tool
 import sk.peropoznamky.ToolSettings
+import sk.peropoznamky.model.NoteEditor
 import sk.peropoznamky.model.NoteMeta
 import sk.peropoznamky.model.Paper
 import java.text.SimpleDateFormat
@@ -160,6 +162,9 @@ private fun MainScreen(vm: NotesViewModel) {
                     selectedId = editor?.note?.id,
                     onOpen = vm::open,
                     onNew = vm::newNote,
+                    editor = editor,
+                    revision = revision,
+                    canvasView = canvasView,
                 )
                 VerticalDivider()
             }
@@ -183,7 +188,8 @@ private fun MainScreen(vm: NotesViewModel) {
                 val canRedo = revision >= 0 && editor?.canRedo == true
                 IconButton(onClick = { editor?.undo() }, enabled = canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, "Späť") }
                 IconButton(onClick = { editor?.redo() }, enabled = canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, "Znova") }
-                IconButton(onClick = { canvasView?.resetZoom() }) { Icon(Icons.Filled.ZoomOutMap, "Pôvodná veľkosť") }
+                IconButton(onClick = { canvasView?.fitToContent() }) { Icon(Icons.Filled.FitScreen, "Zobraziť celý obsah") }
+                TextButton(onClick = { canvasView?.resetZoom() }) { Text("100 %") }
                 MoreMenu(
                     onPdf = { pdfLauncher.launch(fileName(".pdf")) },
                     onPng = { pngLauncher.launch(fileName(".png")) },
@@ -233,7 +239,15 @@ private fun MainScreen(vm: NotesViewModel) {
 }
 
 @Composable
-private fun NoteList(notes: List<NoteMeta>, selectedId: String?, onOpen: (String) -> Unit, onNew: () -> Unit) {
+private fun NoteList(
+    notes: List<NoteMeta>,
+    selectedId: String?,
+    onOpen: (String) -> Unit,
+    onNew: () -> Unit,
+    editor: NoteEditor?,
+    revision: Int,
+    canvasView: NoteCanvasView?,
+) {
     val fmt = remember { SimpleDateFormat("d. M. yyyy  HH:mm", Locale("sk")) }
     Column(Modifier.width(280.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -244,7 +258,7 @@ private fun NoteList(notes: List<NoteMeta>, selectedId: String?, onOpen: (String
                 Text("Nová")
             }
         }
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             items(notes, key = { it.id }) { n ->
                 val selected = n.id == selectedId
                 Column(
@@ -261,7 +275,41 @@ private fun NoteList(notes: List<NoteMeta>, selectedId: String?, onOpen: (String
                 }
             }
         }
+        HorizontalDivider()
+        Text(
+            "Náhľad – ťukni alebo ťahaj",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp),
+        )
+        MiniMap(editor, revision, canvasView, Modifier.fillMaxWidth().height(210.dp).padding(start = 8.dp, end = 8.dp, bottom = 8.dp))
     }
+}
+
+/** Náhľad celej poznámky prepojený s plátnom. */
+@Composable
+private fun MiniMap(editor: NoteEditor?, revision: Int, canvasView: NoteCanvasView?, modifier: Modifier) {
+    AndroidView(
+        factory = { MiniMapView(it) },
+        modifier = modifier.clip(RoundedCornerShape(8.dp)),
+        update = { mm ->
+            mm.setNote(editor?.note, revision)
+            val linked = mm.tag as? Pair<*, *>
+            if (canvasView != null && linked?.first !== canvasView) {
+                (linked?.first as? NoteCanvasView)?.viewportListeners?.remove(linked.second)
+                val listener: (android.graphics.RectF) -> Unit = { mm.setViewport(it) }
+                canvasView.viewportListeners.add(listener)
+                mm.onNavigate = { x, y -> canvasView.centerOn(x, y) }
+                mm.tag = canvasView to listener
+                mm.setViewport(canvasView.currentViewport)
+            }
+        },
+        onRelease = { mm ->
+            val linked = mm.tag as? Pair<*, *>
+            (linked?.first as? NoteCanvasView)?.viewportListeners?.remove(linked.second)
+            mm.tag = null
+        },
+    )
 }
 
 @Composable

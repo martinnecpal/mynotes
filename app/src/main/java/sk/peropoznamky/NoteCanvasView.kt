@@ -6,7 +6,9 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.animation.ValueAnimator
 import android.graphics.RectF
+import android.view.animation.DecelerateInterpolator
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
@@ -54,11 +56,18 @@ class NoteCanvasView(context: Context) : FrameLayout(context) {
             if (field === value) return
             cancelEverything()
             field = value
+            animator?.cancel()
             viewMatrix.reset()
             layer.invalidate()
         }
 
     var settings = ToolSettings()
+
+    /** Volá sa, keď sa zmení viditeľná oblasť (vo svetových súradniciach). */
+    val viewportListeners = mutableListOf<(RectF) -> Unit>()
+    private val lastViewport = RectF()
+    val currentViewport: RectF get() = RectF(lastViewport)
+    private var animator: ValueAnimator? = null
 
     private val layer = object : View(context) {
         private val visible = RectF()
@@ -73,6 +82,11 @@ class NoteCanvasView(context: Context) : FrameLayout(context) {
             inverse.mapRect(visible)
             painter.draw(canvas, note, viewMatrix, visible)
             drawEraserCursor(canvas)
+            if (visible != lastViewport) {
+                lastViewport.set(visible)
+                val copy = RectF(visible)
+                viewportListeners.forEach { it(copy) }
+            }
         }
     }
 
@@ -146,6 +160,7 @@ class NoteCanvasView(context: Context) : FrameLayout(context) {
     @SuppressLint("ClickableViewAccessibility")
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         val ed = editor ?: return true
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) animator?.cancel()
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> onPointerDown(ev, ed)
             MotionEvent.ACTION_MOVE -> onMove(ev, ed)
@@ -337,9 +352,59 @@ class NoteCanvasView(context: Context) : FrameLayout(context) {
         return tmpPt[0] to tmpPt[1]
     }
 
-    fun resetZoom() {
-        viewMatrix.reset()
-        layer.invalidate()
+    /** 100 % a ľavý horný roh papiera. */
+    fun resetZoom() = animateTo(Matrix())
+
+    /** Priblíži/oddiali tak, aby bolo vidieť všetko, čo je napísané. */
+    fun fitToContent() {
+        val b = editor?.note?.contentBounds()
+        if (b == null || width == 0 || height == 0) {
+            resetZoom()
+            return
+        }
+        val margin = 24f * density
+        val availW = (width - 2 * margin).coerceAtLeast(1f)
+        val availH = (height - 2 * margin).coerceAtLeast(1f)
+        val scale = minOf(availW / b.width.coerceAtLeast(1f), availH / b.height.coerceAtLeast(1f))
+            .coerceIn(MIN_SCALE, MAX_SCALE)
+        val cx = (b.minX + b.maxX) / 2
+        val cy = (b.minY + b.maxY) / 2
+        animateTo(Matrix().apply {
+            setScale(scale, scale)
+            postTranslate(width / 2f - cx * scale, height / 2f - cy * scale)
+        })
+    }
+
+    /** Posunie pohľad tak, aby bol bod sveta v strede (priblíženie ostane). */
+    fun centerOn(wx: Float, wy: Float, animate: Boolean = false) {
+        val s = currentScale()
+        val m = Matrix().apply {
+            setScale(s, s)
+            postTranslate(width / 2f - wx * s, height / 2f - wy * s)
+        }
+        if (animate) animateTo(m) else {
+            animator?.cancel()
+            viewMatrix.set(m)
+            layer.invalidate()
+        }
+    }
+
+    private fun animateTo(target: Matrix) {
+        animator?.cancel()
+        val from = FloatArray(9).also { viewMatrix.getValues(it) }
+        val to = FloatArray(9).also { target.getValues(it) }
+        val cur = FloatArray(9)
+        animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 280
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { a ->
+                val t = a.animatedValue as Float
+                for (i in 0 until 9) cur[i] = from[i] + (to[i] - from[i]) * t
+                viewMatrix.setValues(cur)
+                layer.invalidate()
+            }
+            start()
+        }
     }
 
     companion object {

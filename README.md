@@ -19,6 +19,8 @@ Novšia verzia sa inštaluje rovnako, prepíše starú a poznámky zostanú.
 | Písať | S Pen (hrúbka podľa tlaku) |
 | Gumovať | nástroj Guma, alebo podržať tlačidlo na pere |
 | Posúvať / zväčšiť | jeden prst / dva prsty |
+| Nájsť, čo je napísané | ikona „celý obsah“ hore, alebo náhľad dole v ľavom paneli (ťukni / ťahaj) |
+| Pôvodná veľkosť | tlačidlo „100 %“ |
 | Kresliť prstom | ikona ruky na lište |
 | Export | menu ⋮ › PDF alebo PNG |
 

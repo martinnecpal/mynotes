@@ -27,9 +27,9 @@ class PaperPainter(private val density: Float) {
      * @param worldToScreen transformácia zo svetových súradníc na plátno
      * @param visible viditeľná oblasť vo svetových súradniciach
      */
-    fun draw(c: Canvas, note: Note, worldToScreen: Matrix, visible: RectF) {
+    fun draw(c: Canvas, note: Note, worldToScreen: Matrix, visible: RectF, withPaper: Boolean = true) {
         c.drawColor(Color.WHITE)
-        drawPaper(c, note.paper, worldToScreen, visible)
+        if (withPaper) drawPaper(c, note.paper, worldToScreen, visible)
         val vis = Box(visible.left, visible.top, visible.right, visible.bottom)
         c.save()
         c.concat(worldToScreen)
