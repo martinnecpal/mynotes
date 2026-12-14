@@ -6,7 +6,7 @@ Ladené na Samsung Galaxy Tab S11 Ultra (Android 16).
 ## Inštalácia do tabletu
 
 1. Na tablete otvor v Chrome:
-   **https://github.com/martinnecpal/mynotes/raw/main/apk/PeroPoznamky.apk**
+   **https://github.com/martinnecpal/mynotes/releases/latest/download/PeroPoznamky.apk**
 2. Po stiahnutí ťukni na oznámenie (alebo Moje súbory › Stiahnuté súbory).
 3. Povoľ inštaláciu z tohto zdroja a pri hláške Play Protect zvoľ „Aj tak nainštalovať“.
 
@@ -31,3 +31,6 @@ Poznámky sa ukladajú automaticky do tabletu (súbory `.ppn` v úložisku aplik
 - Kotlin, Jetpack Compose, [Jetpack Ink](https://developer.android.com/jetpack/androidx/releases/ink) 1.0
 - `./gradlew assembleRelease` – APK, `./gradlew testDebugUnitTest` – testy
 - Podpis: súbor `keystore.properties` (nie je v gite), inak debug kľúč
+- GitHub Actions (`.github/workflows/build.yml`) pri každom pushi do `main` spustí testy,
+  zostaví APK podpísané kľúčom zo Secrets `KEYSTORE_BASE64` a `KEYSTORE_PASSWORD`
+  a zverejní ho v Releases

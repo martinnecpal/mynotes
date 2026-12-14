@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -53,7 +53,9 @@ jobs:
       - name: Overenie podpisu
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep "CN=Pero Poznamky"
+          # Otlačok verejného certifikátu (nie je tajný). Iný kľúč = zlyhanie.
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk \
+            | grep -q "SHA-256 digest: c0767ff2af148955a69653f804ea57f2298184e9440a0b7e2fedd113d80502fe"
           cp app/build/outputs/apk/release/app-release.apk PeroPoznamky.apk
 
       - name: Zverejnenie v Releases
