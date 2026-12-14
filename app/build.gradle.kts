@@ -14,7 +14,9 @@ android {
         applicationId = "sk.peropoznamky"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
+        // GitHub Actions dosadí rastúce číslo (-PversionCode), aby sa každé zostavenie
+        // dalo nainštalovať cez predchádzajúce. Lokálne zostavenia majú 2.
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 2
         versionName = "0.2"
     }
 

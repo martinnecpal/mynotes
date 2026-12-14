@@ -1,19 +1,27 @@
 name: Zostavenie APK
 
+# main  -> testy, podpísané APK, vydanie "latest" v Releases
+# PR    -> testy, podpísané testovacie APK (predbežné vydanie pr-<číslo>) + komentár s odkazom v PR
+# zatvorený PR -> testovacie vydanie sa zmaže
+
 on:
   push:
     branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,11 +52,17 @@ jobs:
             echo "keyPassword=$KEYSTORE_PASSWORD"
           } > keystore.properties
 
+      - name: Číslo verzie
+        run: |
+          # Rastie s každým behom (PR aj main), takže novšie APK sa vždy nainštaluje cez staršie.
+          echo "VERSION_CODE=$((100 + ${{ github.run_number }}))" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_ENV"
+
       - name: Testy
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: ./gradlew --no-daemon testDebugUnitTest -PversionCode=$VERSION_CODE
 
       - name: Zostavenie APK
-        run: ./gradlew --no-daemon assembleRelease
+        run: ./gradlew --no-daemon assembleRelease -PversionCode=$VERSION_CODE
 
       - name: Overenie podpisu
         run: |
@@ -58,13 +72,52 @@ jobs:
             | grep -q "SHA-256 digest: c0767ff2af148955a69653f804ea57f2298184e9440a0b7e2fedd113d80502fe"
           cp app/build/outputs/apk/release/app-release.apk PeroPoznamky.apk
 
-      - name: Zverejnenie v Releases
+      - name: Vydanie (main)
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-          TAG="v$VERSION-build${{ github.run_number }}"
-          gh release create "$TAG" PeroPoznamky.apk \
-            --title "Pero Poznámky $VERSION (zostavenie ${{ github.run_number }})" \
+          gh release create "v$VERSION_NAME-build${{ github.run_number }}" PeroPoznamky.apk \
+            --target "${{ github.sha }}" \
+            --title "Pero Poznámky $VERSION_NAME (zostavenie ${{ github.run_number }})" \
             --notes "Automaticky zostavené z commitu ${{ github.sha }}." \
             --latest
+
+      - name: Testovacie vydanie (PR)
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          TAG="pr-$PR"
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" PeroPoznamky.apk \
+            --target "${{ github.event.pull_request.head.sha }}" \
+            --prerelease \
+            --title "Test PR #$PR: ${{ github.event.pull_request.title }}" \
+            --notes "Testovacie APK z PR #$PR, commit ${{ github.event.pull_request.head.sha }}. Po zatvorení PR sa zmaže."
+          URL="https://github.com/$REPO/releases/download/$TAG/PeroPoznamky.apk"
+          MARK="<!-- apk-odkaz -->"
+          BODY="$MARK
+          📱 **Testovacie APK** (verzia $VERSION_NAME, zostavenie $VERSION_CODE, commit \`${HEAD_SHA::7}\`):
+          $URL
+
+          Otvor odkaz v Chrome na tablete a nainštaluj cez existujúcu aplikáciu, poznámky ostanú."
+          # Jeden komentár na PR, pri ďalšom zostavení sa len prepíše.
+          ID=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq ".[] | select(.body | startswith(\"$MARK\")) | .id" | head -1)
+          if [ -n "$ID" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$ID" -f body="$BODY" > /dev/null
+          else
+            gh api "repos/$REPO/issues/$PR/comments" -f body="$BODY" > /dev/null
+          fi
+
+  cleanup:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Zmazanie testovacieho vydania
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete "pr-${{ github.event.pull_request.number }}" --yes --cleanup-tag --repo "${{ github.repository }}" || true
