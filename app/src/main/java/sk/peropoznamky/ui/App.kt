@@ -1,0 +1,365 @@
+package sk.peropoznamky.ui
+
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BorderColor
+import androidx.compose.material.icons.filled.CropSquare
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DriveFileRenameOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Reorder
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.ZoomOutMap
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import sk.peropoznamky.Exporter
+import sk.peropoznamky.NoteCanvasView
+import sk.peropoznamky.NotesViewModel
+import sk.peropoznamky.Tool
+import sk.peropoznamky.ToolSettings
+import sk.peropoznamky.model.NoteMeta
+import sk.peropoznamky.model.Paper
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private val PEN_COLORS = listOf(0xFF1A1A1A, 0xFF1E5BD8, 0xFFD32F2F, 0xFF2E7D32, 0xFFEF6C00, 0xFF7B1FA2).map { it.toInt() }
+private val HIGHLIGHTER_COLORS = listOf(0x80FFE600, 0x8076FF03, 0x80FF4081, 0x8040C4FF, 0x80FFAB40).map { it.toInt() }
+private val PEN_SIZES = listOf(1.5f, 2.5f, 4.5f, 8f)
+private val HIGHLIGHTER_SIZES = listOf(10f, 18f, 30f)
+private val ERASER_SIZES = listOf(6f, 12f, 24f, 48f)
+
+@Composable
+fun App(vm: NotesViewModel) {
+    val ctx = LocalContext.current
+    val scheme = if (Build.VERSION.SDK_INT >= 31) dynamicLightColorScheme(ctx) else lightColorScheme()
+    MaterialTheme(colorScheme = scheme) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            MainScreen(vm)
+        }
+    }
+}
+
+@Composable
+private fun MainScreen(vm: NotesViewModel) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var settings by remember { mutableStateOf(ToolSettings()) }
+    var showList by rememberSaveable { mutableStateOf(true) }
+    var renameOpen by remember { mutableStateOf(false) }
+    var deleteOpen by remember { mutableStateOf(false) }
+    var canvasView by remember { mutableStateOf<NoteCanvasView?>(null) }
+    val editor = vm.editor
+    val revision = vm.revision
+
+    LaunchedEffect(vm.error) {
+        vm.error?.let {
+            Toast.makeText(ctx, it, Toast.LENGTH_LONG).show()
+            vm.error = null
+        }
+    }
+
+    val metrics = ctx.resources.displayMetrics
+    fun export(uri: android.net.Uri?, pdf: Boolean) {
+        val note = vm.editor?.note?.snapshot() ?: return
+        if (uri == null) return
+        scope.launch {
+            val ok = try {
+                withContext(Dispatchers.IO) {
+                    ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                        if (pdf) Exporter.writePdf(note, out, metrics.density, metrics.densityDpi)
+                        else Exporter.writePng(note, out, metrics.density)
+                    } ?: false
+                }
+            } catch (e: Exception) {
+                false
+            }
+            Toast.makeText(ctx, if (ok) "Uložené" else "Export zlyhal (prázdna poznámka?)", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { export(it, true) }
+    val pngLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { export(it, false) }
+    fun fileName(ext: String) = (editor?.note?.title ?: "poznamka").replace(Regex("[\\\\/:*?\"<>|]"), "_") + ext
+
+    Row(Modifier.fillMaxSize().systemBarsPadding()) {
+        AnimatedVisibility(showList, enter = expandHorizontally(), exit = shrinkHorizontally()) {
+            Row {
+                NoteList(
+                    notes = vm.notes,
+                    selectedId = editor?.note?.id,
+                    onOpen = vm::open,
+                    onNew = vm::newNote,
+                )
+                VerticalDivider()
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            // Horný riadok: menu, názov, späť/znova, ďalšie
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { showList = !showList }) { Icon(Icons.Filled.Menu, "Zoznam poznámok") }
+                Text(
+                    editor?.note?.title ?: "",
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).clickable(enabled = editor != null) { renameOpen = true }.padding(8.dp),
+                )
+                // revision číta stav, aby sa tlačidlá prekreslili po zmene
+                val canUndo = revision >= 0 && editor?.canUndo == true
+                val canRedo = revision >= 0 && editor?.canRedo == true
+                IconButton(onClick = { editor?.undo() }, enabled = canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, "Späť") }
+                IconButton(onClick = { editor?.redo() }, enabled = canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, "Znova") }
+                IconButton(onClick = { canvasView?.resetZoom() }) { Icon(Icons.Filled.ZoomOutMap, "Pôvodná veľkosť") }
+                MoreMenu(
+                    onPdf = { pdfLauncher.launch(fileName(".pdf")) },
+                    onPng = { pngLauncher.launch(fileName(".png")) },
+                    onRename = { renameOpen = true },
+                    onDelete = { deleteOpen = true },
+                )
+            }
+            HorizontalDivider()
+            ToolBar(
+                settings = settings,
+                onChange = { settings = it },
+                paper = editor?.note?.paper ?: Paper.LINES,
+                onPaper = { editor?.setPaper(it) },
+            )
+            HorizontalDivider()
+            AndroidView(
+                factory = { NoteCanvasView(it).also { v -> canvasView = v } },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                update = { v ->
+                    v.editor = editor
+                    v.settings = settings
+                    if (revision >= 0) v.refresh()
+                },
+            )
+        }
+    }
+
+    if (renameOpen && editor != null) {
+        var text by remember { mutableStateOf(editor.note.title) }
+        AlertDialog(
+            onDismissRequest = { renameOpen = false },
+            title = { Text("Premenovať poznámku") },
+            text = { OutlinedTextField(text, { text = it }, singleLine = true) },
+            confirmButton = { TextButton(onClick = { editor.rename(text); renameOpen = false }) { Text("Uložiť") } },
+            dismissButton = { TextButton(onClick = { renameOpen = false }) { Text("Zrušiť") } },
+        )
+    }
+    if (deleteOpen && editor != null) {
+        AlertDialog(
+            onDismissRequest = { deleteOpen = false },
+            title = { Text("Zmazať poznámku?") },
+            text = { Text("„${editor.note.title}“ sa natrvalo zmaže.") },
+            confirmButton = { TextButton(onClick = { vm.deleteCurrent(); deleteOpen = false }) { Text("Zmazať") } },
+            dismissButton = { TextButton(onClick = { deleteOpen = false }) { Text("Zrušiť") } },
+        )
+    }
+}
+
+@Composable
+private fun NoteList(notes: List<NoteMeta>, selectedId: String?, onOpen: (String) -> Unit, onNew: () -> Unit) {
+    val fmt = remember { SimpleDateFormat("d. M. yyyy  HH:mm", Locale("sk")) }
+    Column(Modifier.width(280.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Poznámky", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            FilledTonalButton(onClick = onNew) {
+                Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Nová")
+            }
+        }
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(notes, key = { it.id }) { n ->
+                val selected = n.id == selectedId
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                        .clickable { onOpen(n.id) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Text(n.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(fmt.format(Date(n.modified)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreMenu(onPdf: () -> Unit, onPng: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Ďalšie") }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Exportovať do PDF") }, leadingIcon = { Icon(Icons.Filled.PictureAsPdf, null) }, onClick = { open = false; onPdf() })
+            DropdownMenuItem(text = { Text("Exportovať ako obrázok (PNG)") }, leadingIcon = { Icon(Icons.Filled.Image, null) }, onClick = { open = false; onPng() })
+            DropdownMenuItem(text = { Text("Premenovať") }, leadingIcon = { Icon(Icons.Filled.DriveFileRenameOutline, null) }, onClick = { open = false; onRename() })
+            DropdownMenuItem(text = { Text("Zmazať") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = { open = false; onDelete() })
+        }
+    }
+}
+
+@Composable
+private fun ToolBar(settings: ToolSettings, onChange: (ToolSettings) -> Unit, paper: Paper, onPaper: (Paper) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        ToolButton(Icons.Filled.Edit, "Pero", settings.tool == Tool.PEN) { onChange(settings.copy(tool = Tool.PEN)) }
+        ToolButton(Icons.Filled.BorderColor, "Zvýrazňovač", settings.tool == Tool.HIGHLIGHTER) { onChange(settings.copy(tool = Tool.HIGHLIGHTER)) }
+        ToolButton(AppIcons.Eraser, "Guma", settings.tool == Tool.ERASER) { onChange(settings.copy(tool = Tool.ERASER)) }
+        Sep()
+
+        when (settings.tool) {
+            Tool.PEN -> {
+                PEN_COLORS.forEach { c -> ColorDot(c, settings.penColor == c) { onChange(settings.copy(penColor = c)) } }
+                Sep()
+                PEN_SIZES.forEach { s -> SizeDot(s, PEN_SIZES, settings.penSizeDp == s) { onChange(settings.copy(penSizeDp = s)) } }
+            }
+            Tool.HIGHLIGHTER -> {
+                HIGHLIGHTER_COLORS.forEach { c -> ColorDot(c, settings.highlighterColor == c) { onChange(settings.copy(highlighterColor = c)) } }
+                Sep()
+                HIGHLIGHTER_SIZES.forEach { s -> SizeDot(s, HIGHLIGHTER_SIZES, settings.highlighterSizeDp == s) { onChange(settings.copy(highlighterSizeDp = s)) } }
+            }
+            Tool.ERASER -> {
+                Text("Veľkosť gumy", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 8.dp))
+                ERASER_SIZES.forEach { s -> SizeDot(s, ERASER_SIZES, settings.eraserSizeDp == s) { onChange(settings.copy(eraserSizeDp = s)) } }
+            }
+        }
+        Sep()
+        ToolButton(Icons.Filled.CropSquare, "Čistý papier", paper == Paper.BLANK) { onPaper(Paper.BLANK) }
+        ToolButton(Icons.Filled.Reorder, "Linajky", paper == Paper.LINES) { onPaper(Paper.LINES) }
+        ToolButton(Icons.Filled.GridOn, "Štvorčeky", paper == Paper.GRID) { onPaper(Paper.GRID) }
+        Sep()
+        ToolButton(Icons.Filled.TouchApp, "Kresliť aj prstom", settings.fingerDraws) {
+            onChange(settings.copy(fingerDraws = !settings.fingerDraws))
+        }
+    }
+}
+
+@Composable
+private fun Sep() = VerticalDivider(Modifier.height(28.dp).padding(horizontal = 4.dp))
+
+@Composable
+private fun ToolButton(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    IconToggleButton(
+        checked = selected,
+        onCheckedChange = { onClick() },
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent),
+    ) {
+        Icon(icon, label, tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ColorDot(argb: Int, selected: Boolean, onClick: () -> Unit) {
+    val c = Color(argb).copy(alpha = 1f)
+    Box(
+        Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .border(if (selected) 2.dp else 0.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
+            .padding(6.dp)
+            .clip(CircleShape)
+            .background(c),
+    )
+}
+
+@Composable
+private fun SizeDot(size: Float, all: List<Float>, selected: Boolean, onClick: () -> Unit) {
+    val rank = all.indexOf(size)
+    val d = (6 + rank * 6).dp
+    Box(
+        Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(d).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface))
+    }
+}

@@ -1,0 +1,76 @@
+package sk.peropoznamky.model
+
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+
+/** Vlastný binárny formát poznámky (.ppn). */
+object NoteSerializer {
+    const val MAGIC = 0x50504E31 // "PPN1"
+    const val VERSION = 1
+
+    fun write(note: Note, out: OutputStream) {
+        val d = DataOutputStream(BufferedOutputStream(out))
+        d.writeInt(MAGIC)
+        d.writeInt(VERSION)
+        d.writeUTF(note.id)
+        d.writeUTF(note.title)
+        d.writeLong(note.created)
+        d.writeLong(note.modified)
+        d.writeInt(note.paper.code)
+        d.writeInt(note.strokes.size)
+        for (s in note.strokes) {
+            d.writeInt(s.kind.code)
+            d.writeInt(s.color)
+            d.writeFloat(s.size)
+            d.writeInt(s.toolType)
+            d.writeFloat(s.unitLengthCm)
+            d.writeInt(s.noiseSeed)
+            d.writeInt(s.points.size)
+            for (f in s.points) d.writeFloat(f)
+        }
+        d.flush()
+    }
+
+    fun readMeta(input: InputStream): NoteMeta {
+        val d = DataInputStream(BufferedInputStream(input))
+        checkHeader(d)
+        return NoteMeta(d.readUTF(), d.readUTF(), d.readLong(), d.readLong())
+    }
+
+    fun read(input: InputStream): Note {
+        val d = DataInputStream(BufferedInputStream(input))
+        checkHeader(d)
+        val id = d.readUTF()
+        val title = d.readUTF()
+        val created = d.readLong()
+        val modified = d.readLong()
+        val paper = Paper.of(d.readInt())
+        val count = d.readInt()
+        if (count < 0) throw IOException("Poškodený súbor")
+        val strokes = ArrayList<StrokeData>(count)
+        repeat(count) {
+            val kind = BrushKind.of(d.readInt())
+            val color = d.readInt()
+            val size = d.readFloat()
+            val toolType = d.readInt()
+            val unit = d.readFloat()
+            val seed = d.readInt()
+            val n = d.readInt()
+            if (n < 0 || n % StrokeData.STRIDE != 0) throw IOException("Poškodený súbor")
+            val pts = FloatArray(n) { d.readFloat() }
+            strokes.add(StrokeData(kind, color, size, toolType, unit, seed, pts))
+        }
+        return Note(id, title, created, modified, paper, strokes)
+    }
+
+    private fun checkHeader(d: DataInputStream) {
+        if (d.readInt() != MAGIC) throw IOException("Nie je to súbor poznámky")
+        val v = d.readInt()
+        if (v > VERSION) throw IOException("Novšia verzia súboru ($v)")
+    }
+}

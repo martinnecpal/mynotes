@@ -1,0 +1,31 @@
+# Pero Poznámky
+
+Jednoduché ručne písané poznámky pre Android tablet so stylusom (S Pen).
+Ladené na Samsung Galaxy Tab S11 Ultra (Android 16).
+
+## Inštalácia do tabletu
+
+1. Na tablete otvor v Chrome:
+   **https://github.com/martinnecpal/mynotes/raw/main/apk/PeroPoznamky.apk**
+2. Po stiahnutí ťukni na oznámenie (alebo Moje súbory › Stiahnuté súbory).
+3. Povoľ inštaláciu z tohto zdroja a pri hláške Play Protect zvoľ „Aj tak nainštalovať“.
+
+Novšia verzia sa inštaluje rovnako, prepíše starú a poznámky zostanú.
+
+## Ovládanie
+
+| Čo | Ako |
+|---|---|
+| Písať | S Pen (hrúbka podľa tlaku) |
+| Gumovať | nástroj Guma, alebo podržať tlačidlo na pere |
+| Posúvať / zväčšiť | jeden prst / dva prsty |
+| Kresliť prstom | ikona ruky na lište |
+| Export | menu ⋮ › PDF alebo PNG |
+
+Poznámky sa ukladajú automaticky do tabletu (súbory `.ppn` v úložisku aplikácie).
+
+## Vývoj
+
+- Kotlin, Jetpack Compose, [Jetpack Ink](https://developer.android.com/jetpack/androidx/releases/ink) 1.0
+- `./gradlew assembleRelease` – APK, `./gradlew testDebugUnitTest` – testy
+- Podpis: súbor `keystore.properties` (nie je v gite), inak debug kľúč
