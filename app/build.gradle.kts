@@ -38,6 +38,13 @@ android {
     }
 
     buildTypes {
+        // Testovacia verzia na vývoj: iné ID balíka, takže sa v tablete nainštaluje
+        // VEDĽA ostrej aplikácie (vlastné poznámky, vlastná ikona s nápisom DEBUG).
+        // Podpisuje sa lokálnym debug kľúčom – ostrú aplikáciu nikdy neprepíše.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
