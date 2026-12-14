@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Testovacia verzia má červenkastú ikonu, aby sa nedala zameniť s ostrou. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#FFF4A3A3" />
+</shape>
