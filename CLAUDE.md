@@ -56,7 +56,9 @@ Zásady:
 
 ## Zostavenie v cloudovom prostredí Claude Code
 
-Android SDK nie je predinštalované; kontajner je dočasný, po novej relácii treba znova:
+Cloudové prostredie **mynotes** má setup skript, ktorý pri štarte relácie nainštaluje Android SDK do
+`/opt/android-sdk` a zapíše `local.properties`; `ANDROID_HOME` je nastavené. Ak SDK chýba
+(iné prostredie), ručne:
 
 ```bash
 # vyžaduje povolený host dl.google.com v sieťových nastaveniach prostredia
@@ -75,10 +77,24 @@ export ANDROID_HOME=/opt/android-sdk
 - Lokálne bez `keystore.properties` sa release podpíše debug kľúčom – **takéto APK používateľovi nedávaj**
   (nedá sa nainštalovať cez existujúcu aplikáciu).
 
+## Pracovný postup (GitHub)
+
+- Každá požiadavka = **issue** (šablóny Chyba / Nápad v `.github/ISSUE_TEMPLATE`). Používateľ tam dáva
+  popis a screenshoty z tabletu; pri práci si issue prečítaj (`gh api repos/martinnecpal/mynotes/issues/<n>`).
+- Zmeny rob na **vetve** (`claude/<tema>`), nie priamo na `main`. Otvor **PR** cez REST
+  (`gh api repos/martinnecpal/mynotes/pulls -f title=… -f head=… -f base=main -f body=…`, GraphQL je zablokované),
+  vyplň šablónu PR a do tela daj `Closes #<n>`.
+- Actions pre PR zostavia podpísané **testovacie APK** (predbežné vydanie `pr-<n>`) a do PR dajú komentár
+  s odkazom. Používateľ ho vyskúša na tablete a pripomienky píše ako komentáre do PR.
+  Komentáre čítaj: `gh api repos/martinnecpal/mynotes/issues/<n>/comments`.
+- Po schválení používateľ (alebo ty na jeho pokyn) PR zlúči (squash) → build z `main` = vydanie `latest`;
+  testovacie vydanie sa po zatvorení PR zmaže samo.
+- `versionCode` dosadzuje CI (100 + číslo behu), ručne meň iba `versionName` (pri nových funkciách).
+
 ## Vydanie novej verzie
 
-1. Zvýš `versionCode` a `versionName` v `app/build.gradle.kts`.
-2. Spusti testy a zostavenie lokálne, commit, `git push origin main`.
+1. Pri nových funkciách zvýš `versionName` v `app/build.gradle.kts` (`versionCode` rieši CI).
+2. Spusti testy a zostavenie lokálne, PR, po schválení merge do `main`.
 3. GitHub Actions (`.github/workflows/build.yml`) spustí testy, zostaví release APK podpísané kľúčom zo
    Secrets `KEYSTORE_BASE64` + `KEYSTORE_PASSWORD`, overí otlačok certifikátu a zverejní ho v Releases.
 4. Používateľ inštaluje z: https://github.com/martinnecpal/mynotes/releases/latest/download/PeroPoznamky.apk

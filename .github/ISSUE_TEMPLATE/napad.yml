@@ -1,0 +1,19 @@
+name: 💡 Nápad / nová funkcia
+description: Čo by aplikácia mala vedieť
+labels: [nápad]
+body:
+  - type: textarea
+    id: co
+    attributes:
+      label: Čo chceš
+      description: Popíš to vlastnými slovami, pokojne aj s náčrtom.
+    validations:
+      required: true
+  - type: textarea
+    id: preco
+    attributes:
+      label: Prečo / kedy by si to použil
+  - type: textarea
+    id: obrazok
+    attributes:
+      label: Náčrt alebo príklad z inej aplikácie

@@ -1,0 +1,29 @@
+name: 🐞 Chyba
+description: Niečo nefunguje, ako má
+labels: [chyba]
+body:
+  - type: textarea
+    id: co
+    attributes:
+      label: Čo sa stalo
+      description: Čo si robil a čo sa stalo namiesto toho, čo si čakal.
+      placeholder: "Keď gumujem tlačidlom na pere, zmaže sa aj ťah vedľa…"
+    validations:
+      required: true
+  - type: textarea
+    id: kroky
+    attributes:
+      label: Ako to zopakovať
+      placeholder: |
+        1. Otvor poznámku
+        2. …
+  - type: textarea
+    id: obrazok
+    attributes:
+      label: Screenshot alebo video
+      description: Pretiahni sem obrázok (na tablete S Pen › Smart select alebo tlačidlá napájanie + hlasitosť dole).
+  - type: input
+    id: verzia
+    attributes:
+      label: Verzia aplikácie
+      description: Nastavenia › Aplikácie › Pero Poznámky (napr. 0.2, zostavenie 104)
