@@ -23,13 +23,33 @@ class PaperPainter(private val density: Float) {
         isAntiAlias = false
     }
 
+    private val pagePaint = Paint().apply { color = Color.WHITE }
+    private val pageBorder = Paint().apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 0f
+        color = Color.rgb(0xB8, 0xBC, 0xC4)
+    }
+
     /**
      * @param worldToScreen transformácia zo svetových súradníc na plátno
      * @param visible viditeľná oblasť vo svetových súradniciach
+     * @param desk farba plochy medzi stranami (pri poznámke so stranami)
      */
-    fun draw(c: Canvas, note: Note, worldToScreen: Matrix, visible: RectF, withPaper: Boolean = true) {
-        c.drawColor(Color.WHITE)
-        if (withPaper) drawPaper(c, note.paper, worldToScreen, visible)
+    fun draw(
+        c: Canvas,
+        note: Note,
+        worldToScreen: Matrix,
+        visible: RectF,
+        withPaper: Boolean = true,
+        desk: Int = DESK,
+    ) {
+        if (note.paged) {
+            c.drawColor(desk)
+            drawPages(c, note, worldToScreen, visible, withPaper, desk != Color.WHITE)
+        } else {
+            c.drawColor(Color.WHITE)
+            if (withPaper) drawPaper(c, note.paper, worldToScreen, visible, 0f, 0f)
+        }
         val vis = Box(visible.left, visible.top, visible.right, visible.bottom)
         c.save()
         c.concat(worldToScreen)
@@ -41,12 +61,34 @@ class PaperPainter(private val density: Float) {
         c.restore()
     }
 
-    private fun drawPaper(c: Canvas, paper: Paper, m: Matrix, v: RectF) {
+    private fun drawPages(c: Canvas, note: Note, m: Matrix, v: RectF, withPaper: Boolean, border: Boolean) {
+        val first = note.pageAt(v.top)
+        val last = note.pageAt(v.bottom)
+        val r = RectF()
+        val pv = RectF()
+        for (i in first..last) {
+            val b = note.pageBox(i)
+            r.set(b.minX, b.minY, b.maxX, b.maxY)
+            if (!pv.setIntersect(r, v)) continue
+            m.mapRect(r)
+            c.drawRect(r, pagePaint)
+            if (withPaper) {
+                c.save()
+                c.clipRect(r)
+                drawPaper(c, note.paper, m, pv, b.minX, b.minY)
+                c.restore()
+            }
+            if (border) c.drawRect(r, pageBorder)
+        }
+    }
+
+    /** Linajky/štvorčeky v oblasti [v]; čiary sú v násobkoch rozostupu od bodu (ox, oy). */
+    private fun drawPaper(c: Canvas, paper: Paper, m: Matrix, v: RectF, ox: Float, oy: Float) {
         if (paper == Paper.BLANK) return
         val p = FloatArray(4)
         // vodorovné čiary
-        var y = floor(v.top / spacing) * spacing
-        val yEnd = ceil(v.bottom / spacing) * spacing
+        var y = oy + floor((v.top - oy) / spacing) * spacing
+        val yEnd = oy + ceil((v.bottom - oy) / spacing) * spacing
         while (y <= yEnd) {
             p[0] = v.left; p[1] = y; p[2] = v.right; p[3] = y
             m.mapPoints(p)
@@ -54,8 +96,8 @@ class PaperPainter(private val density: Float) {
             y += spacing
         }
         if (paper == Paper.GRID) {
-            var x = floor(v.left / spacing) * spacing
-            val xEnd = ceil(v.right / spacing) * spacing
+            var x = ox + floor((v.left - ox) / spacing) * spacing
+            val xEnd = ox + ceil((v.right - ox) / spacing) * spacing
             while (x <= xEnd) {
                 p[0] = x; p[1] = v.top; p[2] = x; p[3] = v.bottom
                 m.mapPoints(p)
@@ -63,5 +105,10 @@ class PaperPainter(private val density: Float) {
                 x += spacing
             }
         }
+    }
+
+    companion object {
+        /** Plocha pod stranami. */
+        val DESK = Color.rgb(0xE4, 0xE6, 0xEA)
     }
 }

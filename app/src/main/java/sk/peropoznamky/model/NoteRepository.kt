@@ -37,8 +37,16 @@ class NoteRepository(private val dir: File) {
         file(id).delete()
     }
 
-    fun create(title: String, now: Long, paper: Paper = Paper.LINES): Note =
-        Note(UUID.randomUUID().toString(), title, now, now, paper, mutableListOf())
+    fun create(
+        title: String,
+        now: Long,
+        paper: Paper = Paper.LINES,
+        format: PageFormat = PageFormat.INFINITE,
+        pxPerMm: Float = 0f,
+    ): Note = Note(
+        UUID.randomUUID().toString(), title, now, now, paper, mutableListOf(),
+        format, if (format.isInfinite) 0f else pxPerMm, 1,
+    )
 
     companion object {
         const val EXT = ".ppn"

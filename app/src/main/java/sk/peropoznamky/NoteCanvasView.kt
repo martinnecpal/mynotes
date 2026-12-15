@@ -58,8 +58,24 @@ class NoteCanvasView(context: Context) : FrameLayout(context) {
             field = value
             animator?.cancel()
             viewMatrix.reset()
+            initialViewPending = true
+            applyInitialView()
             layer.invalidate()
         }
+
+    /** Po otvorení poznámky so stranami sa zobrazí prvá strana na šírku plátna (keď už je známa veľkosť). */
+    private var initialViewPending = false
+
+    private fun applyInitialView() {
+        if (!initialViewPending || width == 0 || height == 0) return
+        initialViewPending = false
+        if (editor?.note?.paged == true) fitPageWidth(0, animate = false)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        applyInitialView()
+    }
 
     var settings = ToolSettings()
 
@@ -352,12 +368,55 @@ class NoteCanvasView(context: Context) : FrameLayout(context) {
         return tmpPt[0] to tmpPt[1]
     }
 
-    /** 100 % a ľavý horný roh papiera. */
-    fun resetZoom() = animateTo(Matrix())
+    /** 100 % a ľavý horný roh papiera (pri stranách začiatok aktuálnej strany). */
+    fun resetZoom() {
+        val note = editor?.note
+        if (note?.paged == true) {
+            showPage(currentPage(), 1f)
+        } else {
+            animateTo(Matrix())
+        }
+    }
 
-    /** Priblíži/oddiali tak, aby bolo vidieť všetko, čo je napísané. */
+    /** Strana v strede obrazovky. */
+    fun currentPage(): Int {
+        val note = editor?.note ?: return 0
+        val c = toWorld(width / 2f, height / 2f)
+        return note.pageAt(c.second)
+    }
+
+    /**
+     * Zobrazí stranu [page] pri priblížení [scale]: vodorovne v strede (alebo od ľavého okraja,
+     * ak je širšia ako plátno), hore s malým okrajom.
+     */
+    fun showPage(page: Int, scale: Float = currentScale(), animate: Boolean = true) {
+        val note = editor?.note ?: return
+        if (!note.paged) return
+        val b = note.pageBox(page.coerceIn(0, note.pageCount - 1))
+        val s = scale.coerceIn(MIN_SCALE, MAX_SCALE)
+        val margin = 16f * density
+        val tx = if (b.width * s + 2 * margin <= width) (width - b.width * s) / 2 - b.minX * s else margin - b.minX * s
+        val ty = margin - b.minY * s
+        val m = Matrix().apply { setScale(s, s); postTranslate(tx, ty) }
+        if (animate) animateTo(m) else {
+            animator?.cancel()
+            viewMatrix.set(m)
+            layer.invalidate()
+        }
+    }
+
+    /** Strana [page] na celú šírku plátna. */
+    fun fitPageWidth(page: Int, animate: Boolean = true) {
+        val note = editor?.note ?: return
+        if (!note.paged || width == 0) return
+        val margin = 16f * density
+        showPage(page, (width - 2 * margin) / note.pageWidth, animate)
+    }
+
+    /** Priblíži/oddiali tak, aby bolo vidieť všetko, čo je napísané (pri stranách celú aktuálnu stranu). */
     fun fitToContent() {
-        val b = editor?.note?.contentBounds()
+        val note = editor?.note
+        val b = if (note?.paged == true) note.pageBox(currentPage()) else note?.contentBounds()
         if (b == null || width == 0 || height == 0) {
             resetZoom()
             return

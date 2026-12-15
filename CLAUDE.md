@@ -4,7 +4,7 @@ Android aplikácia na ručne písané poznámky so stylusom (S Pen).
 Cieľové zariadenie: **Samsung Galaxy Tab S11 Ultra** (Android 16, 14,6", S Pen bez Bluetooth).
 Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit správy píš po slovensky.
 
-## Stav a funkcie (verzia 0.2)
+## Stav a funkcie (verzia 0.3)
 
 - Zoznam poznámok vľavo (skrývateľný ☰), dole náhľad celej poznámky (minimapa) s obdĺžnikom
   viditeľnej časti; ťuknutie/ťahanie v náhľade presunie plátno.
@@ -13,7 +13,11 @@ Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit spr
   Voliteľne „kresliť aj prstom“.
 - Späť/znova (jedno potiahnutie gumou = jeden krok), papier čistý/linajky/štvorčeky.
 - „Zobraziť celý obsah“ (fit) a „100 %“, s animáciou.
-- Automatické ukladanie, export do PDF (skutočná veľkosť, delenie na strany A4) a PNG.
+- Veľkosť strany (A5, A4, A3, Letter, vlastná v mm, na výšku/šírku) alebo „Bez strán“ (nekonečné plátno,
+  tak sa otvárajú poznámky zo starších verzií). Strany sú pod sebou; ponuka „Strana x / n“ pridá, vloží, zmaže stranu.
+  Naposledy zvolená veľkosť je predvolená pre nové poznámky.
+- Automatické ukladanie, export do PDF (pri stranách 1 strana = 1 strana PDF v zvolenej veľkosti; bez strán skutočná
+  veľkosť delená na A4) a PNG.
 
 ## Štruktúra
 
@@ -21,9 +25,10 @@ Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit spr
 app/src/main/java/sk/peropoznamky/
   model/            čistý Kotlin bez Androidu (testovateľný na JVM)
     StrokeData.kt     ťah: body s krokom 6 (x, y, čas ms, tlak, náklon, orientácia), bounds, hit-test gumy
-    Note.kt           Note, NoteMeta, snapshot()
+    Note.kt           Note, NoteMeta, snapshot(), geometria strán (pageBox, pageAt, pageOf)
+    Page.kt           PageFormat (mm, predvoľby, INFINITE)
     NoteEditor.kt     všetky zmeny poznámky + späť/znova (Add / Remove s indexmi)
-    NoteSerializer.kt binárny formát .ppn (MAGIC "PPN1", VERSION 1)
+    NoteSerializer.kt binárny formát .ppn (MAGIC "PPN1", VERSION 2; v1 = bez strán)
     NoteRepository.kt súbory filesDir/notes/<uuid>.ppn, atomický zápis cez .tmp + rename
   InkBridge.kt      StrokeData <-> androidx.ink Stroke (medzipamäť v StrokeData.renderCache)
   NoteCanvasView.kt plátno: spodná vrstva (papier + hotové ťahy) + InProgressStrokesView; dotyky, zoom, guma
@@ -32,6 +37,7 @@ app/src/main/java/sk/peropoznamky/
   Exporter.kt       PDF a PNG
   NotesViewModel.kt stav, otváranie/vytváranie/mazanie, odložené ukladanie (800 ms, snapshot na hlavnom vlákne)
   ui/App.kt         Compose UI (zoznam, lišty, dialógy); plátno a náhľad cez AndroidView
+  ui/PageDialogs.kt dialóg veľkosti strany
   ui/Icons.kt       vlastná ikona gumy
 app/src/test/...    JVM unit testy modelu
 ```
@@ -40,6 +46,9 @@ Zásady:
 - Model nesmie importovať `android.*` ani `androidx.ink` – kvôli testom na JVM.
 - Všetky zmeny poznámky idú cez `NoteEditor`; UI prekresľuje podľa `NotesViewModel.revision`.
 - Súradnice ťahov sú „svetové“ (px pri 100 %); `NoteCanvasView.viewMatrix` = svet → obrazovka.
+- Strany: `Note.pxPerMm` (densityDpi / 25,4 pri prvom zvolení strany) prevádza mm na svetové px; strana i je na
+  y = i · (výška + 8 mm). Ťah patrí strane podľa stredu ohraničenia; zmazanie/vloženie strany posúva ťahy
+  (nové objekty StrokeData) a je jeden krok späť.
 - Formát `.ppn` je u používateľa v tablete: pri zmene zvýš `VERSION` a zachovaj čítanie starších verzií.
 
 ## Verzie a knižnice
@@ -132,4 +141,4 @@ Iný kľúč = aktualizácia sa nenainštaluje a odinštalovanie zmaže poznámk
 
 - Náhľad (miniatúra) pri každej poznámke v zozname.
 - Prevod rukopisu na text (ML Kit Digital Ink, offline, podporuje slovenčinu).
-- Viac strán v poznámke, vyhľadávanie, záloha/synchronizácia.
+- Vyhľadávanie, záloha/synchronizácia; presúvanie strán.

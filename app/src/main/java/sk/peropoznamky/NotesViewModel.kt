@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
 import sk.peropoznamky.model.NoteEditor
 import sk.peropoznamky.model.NoteMeta
 import sk.peropoznamky.model.NoteRepository
+import sk.peropoznamky.model.PageFormat
 import sk.peropoznamky.model.Paper
 import java.io.File
 import java.text.SimpleDateFormat
@@ -29,6 +30,15 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     private val saveLock = Mutex()
     private var saveJob: Job? = null
     private var dirty = false
+    private val prefs = app.getSharedPreferences("nastavenia", android.content.Context.MODE_PRIVATE)
+
+    /** Prevod mm na svetové px podľa displeja (rovnaký ako pri exporte do PDF). */
+    val devicePxPerMm = app.resources.displayMetrics.densityDpi / 25.4f
+
+    /** Veľkosť strany pre nové poznámky = naposledy zvolená (na začiatku A4). */
+    private var defaultFormat: PageFormat
+        get() = PageFormat(prefs.getFloat("strana_sirka", PageFormat.A4.widthMm), prefs.getFloat("strana_vyska", PageFormat.A4.heightMm))
+        set(f) { prefs.edit().putFloat("strana_sirka", f.widthMm).putFloat("strana_vyska", f.heightMm).apply() }
 
     var notes by mutableStateOf<List<NoteMeta>>(emptyList())
         private set
@@ -72,7 +82,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
             val now = System.currentTimeMillis()
             val title = "Poznámka " + SimpleDateFormat("d. M. yyyy HH:mm", Locale("sk")).format(Date(now))
             val paper = editor?.note?.paper ?: Paper.LINES
-            val note = repo.create(title, now, paper)
+            val note = repo.create(title, now, paper, defaultFormat, devicePxPerMm)
             editor = NoteEditor(note, onChange = ::onEdited)
             dirty = true
             saveNow()
@@ -91,6 +101,12 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
             val next = notes.firstOrNull()
             if (next != null) open(next.id) else newNote()
         }
+    }
+
+    /** Zmení veľkosť strany aktuálnej poznámky a zapamätá si ju pre nové poznámky. */
+    fun setPageFormat(f: PageFormat) {
+        editor?.setPageFormat(f, devicePxPerMm)
+        defaultFormat = f
     }
 
     private fun onEdited() {

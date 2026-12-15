@@ -90,3 +90,15 @@ class StrokeData(
         }
     }
 }
+
+/** Kópia ťahu posunutá o (dx, dy). */
+fun StrokeData.translated(dx: Float, dy: Float): StrokeData {
+    val p = points.copyOf()
+    var i = 0
+    while (i < p.size) {
+        p[i] += dx
+        p[i + 1] += dy
+        i += StrokeData.STRIDE
+    }
+    return StrokeData(kind, color, size, toolType, unitLengthCm, noiseSeed, p)
+}
