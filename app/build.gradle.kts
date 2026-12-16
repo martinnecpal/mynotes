@@ -17,7 +17,7 @@ android {
         // GitHub Actions dosadí rastúce číslo (-PversionCode), aby sa každé zostavenie
         // dalo nainštalovať cez predchádzajúce. Lokálne zostavenia majú 2.
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 2
-        versionName = "0.2"
+        versionName = "0.3"
     }
 
     // Podpisový kľúč: súbor keystore.properties v koreni projektu (nie je v gite).

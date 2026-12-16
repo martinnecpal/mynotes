@@ -36,6 +36,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BorderColor
 import androidx.compose.material.icons.filled.CropSquare
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.material.icons.filled.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridOn
@@ -65,6 +68,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -91,6 +95,7 @@ import sk.peropoznamky.Tool
 import sk.peropoznamky.ToolSettings
 import sk.peropoznamky.model.NoteEditor
 import sk.peropoznamky.model.NoteMeta
+import sk.peropoznamky.model.PageFormat
 import sk.peropoznamky.model.Paper
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -122,6 +127,10 @@ private fun MainScreen(vm: NotesViewModel) {
     var renameOpen by remember { mutableStateOf(false) }
     var deleteOpen by remember { mutableStateOf(false) }
     var canvasView by remember { mutableStateOf<NoteCanvasView?>(null) }
+    var pageDialogOpen by remember { mutableStateOf(false) }
+    var deletePage by remember { mutableStateOf<Int?>(null) }
+    /** Stred viditeľnej časti (y vo svete) – z neho sa počíta aktuálna strana. */
+    var viewCenterY by remember { mutableFloatStateOf(0f) }
     val editor = vm.editor
     val revision = vm.revision
 
@@ -186,6 +195,23 @@ private fun MainScreen(vm: NotesViewModel) {
                 // revision číta stav, aby sa tlačidlá prekreslili po zmene
                 val canUndo = revision >= 0 && editor?.canUndo == true
                 val canRedo = revision >= 0 && editor?.canRedo == true
+                if (editor != null && revision >= 0 && editor.note.paged) {
+                    val note = editor.note
+                    PageMenu(
+                        page = note.pageAt(viewCenterY),
+                        count = note.pageCount,
+                        onGoTo = { canvasView?.showPage(it) },
+                        onInsertAfter = { p ->
+                            editor.insertPage(p + 1)
+                            canvasView?.showPage(p + 1)
+                        },
+                        onAppend = {
+                            editor.insertPage(note.pageCount)
+                            canvasView?.showPage(note.pageCount - 1)
+                        },
+                        onDelete = { p -> if (editor.pageHasContent(p)) deletePage = p else editor.deletePage(p) },
+                    )
+                }
                 IconButton(onClick = { editor?.undo() }, enabled = canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, "Späť") }
                 IconButton(onClick = { editor?.redo() }, enabled = canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, "Znova") }
                 IconButton(onClick = { canvasView?.fitToContent() }) { Icon(Icons.Filled.FitScreen, "Zobraziť celý obsah") }
@@ -203,10 +229,17 @@ private fun MainScreen(vm: NotesViewModel) {
                 onChange = { settings = it },
                 paper = editor?.note?.paper ?: Paper.LINES,
                 onPaper = { editor?.setPaper(it) },
+                pageFormat = editor?.note?.pageFormat ?: PageFormat.INFINITE,
+                onPageFormat = { pageDialogOpen = true },
             )
             HorizontalDivider()
             AndroidView(
-                factory = { NoteCanvasView(it).also { v -> canvasView = v } },
+                factory = {
+                    NoteCanvasView(it).also { v ->
+                        canvasView = v
+                        v.viewportListeners.add { r -> viewCenterY = r.centerY() }
+                    }
+                },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 update = { v ->
                     v.editor = editor
@@ -225,6 +258,28 @@ private fun MainScreen(vm: NotesViewModel) {
             text = { OutlinedTextField(text, { text = it }, singleLine = true) },
             confirmButton = { TextButton(onClick = { editor.rename(text); renameOpen = false }) { Text("Uložiť") } },
             dismissButton = { TextButton(onClick = { renameOpen = false }) { Text("Zrušiť") } },
+        )
+    }
+    if (pageDialogOpen && editor != null) {
+        PageFormatDialog(
+            current = editor.note.pageFormat,
+            onDismiss = { pageDialogOpen = false },
+            onConfirm = { f ->
+                pageDialogOpen = false
+                val wasPaged = editor.note.paged
+                vm.setPageFormat(f)
+                if (editor.note.paged) canvasView?.fitPageWidth(if (wasPaged) canvasView?.currentPage() ?: 0 else 0)
+            },
+        )
+    }
+    deletePage?.let { p ->
+        if (editor == null) return@let
+        AlertDialog(
+            onDismissRequest = { deletePage = null },
+            title = { Text("Zmazať stranu ${p + 1}?") },
+            text = { Text("Strana aj to, čo je na nej napísané, sa zmaže. Dá sa to vrátiť tlačidlom Späť.") },
+            confirmButton = { TextButton(onClick = { editor.deletePage(p); deletePage = null }) { Text("Zmazať") } },
+            dismissButton = { TextButton(onClick = { deletePage = null }) { Text("Zrušiť") } },
         )
     }
     if (deleteOpen && editor != null) {
@@ -327,7 +382,14 @@ private fun MoreMenu(onPdf: () -> Unit, onPng: () -> Unit, onRename: () -> Unit,
 }
 
 @Composable
-private fun ToolBar(settings: ToolSettings, onChange: (ToolSettings) -> Unit, paper: Paper, onPaper: (Paper) -> Unit) {
+private fun ToolBar(
+    settings: ToolSettings,
+    onChange: (ToolSettings) -> Unit,
+    paper: Paper,
+    onPaper: (Paper) -> Unit,
+    pageFormat: PageFormat,
+    onPageFormat: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -358,9 +420,58 @@ private fun ToolBar(settings: ToolSettings, onChange: (ToolSettings) -> Unit, pa
         ToolButton(Icons.Filled.CropSquare, "Čistý papier", paper == Paper.BLANK) { onPaper(Paper.BLANK) }
         ToolButton(Icons.Filled.Reorder, "Linajky", paper == Paper.LINES) { onPaper(Paper.LINES) }
         ToolButton(Icons.Filled.GridOn, "Štvorčeky", paper == Paper.GRID) { onPaper(Paper.GRID) }
+        TextButton(onClick = onPageFormat) {
+            Icon(Icons.Filled.Description, "Veľkosť strany", Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(pageFormat.label())
+        }
         Sep()
         ToolButton(Icons.Filled.TouchApp, "Kresliť aj prstom", settings.fingerDraws) {
             onChange(settings.copy(fingerDraws = !settings.fingerDraws))
+        }
+    }
+}
+
+/** Ukazovateľ „Strana x / n“ s ponukou na prechod, pridanie a zmazanie strán. */
+@Composable
+private fun PageMenu(
+    page: Int,
+    count: Int,
+    onGoTo: (Int) -> Unit,
+    onInsertAfter: (Int) -> Unit,
+    onAppend: () -> Unit,
+    onDelete: (Int) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) {
+            Text("Strana ${page + 1} / $count")
+            Icon(Icons.Filled.ArrowDropDown, null)
+        }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Pridať stranu na koniec") },
+                leadingIcon = { Icon(Icons.Filled.PostAdd, null) },
+                onClick = { open = false; onAppend() },
+            )
+            DropdownMenuItem(
+                text = { Text("Vložiť stranu za stranu ${page + 1}") },
+                leadingIcon = { Icon(Icons.Filled.Add, null) },
+                onClick = { open = false; onInsertAfter(page) },
+            )
+            DropdownMenuItem(
+                text = { Text("Zmazať stranu ${page + 1}") },
+                leadingIcon = { Icon(Icons.Filled.Delete, null) },
+                enabled = count > 1,
+                onClick = { open = false; onDelete(page) },
+            )
+            HorizontalDivider()
+            for (i in 0 until count) {
+                DropdownMenuItem(
+                    text = { Text("Strana ${i + 1}", fontWeight = if (i == page) FontWeight.SemiBold else FontWeight.Normal) },
+                    onClick = { open = false; onGoTo(i) },
+                )
+            }
         }
     }
 }

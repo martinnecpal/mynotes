@@ -72,6 +72,7 @@ class MiniMapView(context: Context) : View(context) {
         val b = note?.contentBounds()
         val r = RectF(viewport)
         if (b != null) r.union(b.minX, b.minY, b.maxX, b.maxY)
+        note?.pagesBounds()?.let { r.union(it.minX, it.minY, it.maxX, it.maxY) }
         if (r.isEmpty) r.set(0f, 0f, 1000f, 1000f)
         // trochu miesta okolo, aby sa oblasť neprepočítavala pri každom pohybe
         val padX = r.width() * 0.15f
