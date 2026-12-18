@@ -179,7 +179,8 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
         }
     }
 
-    private suspend fun saveNow() {
+    /** Uloží hneď (ak sú neuložené zmeny). */
+    suspend fun saveNow() {
         saveLock.withLock {
             val ed = editor ?: return
             if (!dirty) return

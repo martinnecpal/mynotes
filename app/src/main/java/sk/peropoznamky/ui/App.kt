@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
@@ -223,6 +224,13 @@ private fun MainScreen(vm: NotesViewModel) {
                     onPng = { pngLauncher.launch(fileName(".png")) },
                     onRename = { renameOpen = true },
                     onDelete = { deleteOpen = true },
+                    onExit = {
+                        // najprv uložiť, potom zavrieť a odstrániť z nedávnych aplikácií
+                        scope.launch {
+                            vm.saveNow()
+                            ctx.findActivity()?.finishAndRemoveTask()
+                        }
+                    },
                 )
             }
             HorizontalDivider()
@@ -374,7 +382,7 @@ private fun MiniMap(editor: NoteEditor?, revision: Int, canvasView: NoteCanvasVi
 }
 
 @Composable
-private fun MoreMenu(onPdf: () -> Unit, onPng: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun MoreMenu(onPdf: () -> Unit, onPng: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onExit: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Ďalšie") }
@@ -383,6 +391,8 @@ private fun MoreMenu(onPdf: () -> Unit, onPng: () -> Unit, onRename: () -> Unit,
             DropdownMenuItem(text = { Text("Exportovať ako obrázok (PNG)") }, leadingIcon = { Icon(Icons.Filled.Image, null) }, onClick = { open = false; onPng() })
             DropdownMenuItem(text = { Text("Premenovať") }, leadingIcon = { Icon(Icons.Filled.DriveFileRenameOutline, null) }, onClick = { open = false; onRename() })
             DropdownMenuItem(text = { Text("Zmazať") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = { open = false; onDelete() })
+            HorizontalDivider()
+            DropdownMenuItem(text = { Text("Zavrieť aplikáciu") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.ExitToApp, null) }, onClick = { open = false; onExit() })
         }
     }
 }
@@ -527,4 +537,10 @@ private fun SizeDot(size: Float, all: List<Float>, selected: Boolean, onClick: (
     ) {
         Box(Modifier.size(d).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface))
     }
+}
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
