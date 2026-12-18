@@ -53,8 +53,13 @@ class DropboxClient(
 
     private var accessToken: String? = null
 
-    /** Spojenie, ktoré práve čaká na zmeny. */
-    @Volatile private var waiting: HttpURLConnection? = null
+    /** Jedno čakanie na zmeny a jeho spojenie. */
+    private class Wait(val connection: HttpURLConnection) {
+        @Volatile var cancelled = false
+        @Volatile var done = false
+    }
+
+    @Volatile private var waiting: Wait? = null
 
     /** Pozícia po poslednom [list]; [waitForChange] čaká na zmeny od nej. */
     var cursor: String? = null
@@ -129,15 +134,38 @@ class DropboxClient(
     /** Čaká (jedno volanie, najviac asi 6 minút), kým sa v Dropboxe niečo nezmení. */
     fun waitForChange(cursor: String): Change {
         val body = JSONObject().put("cursor", cursor).put("timeout", LONGPOLL_S).toString().toByteArray()
-        val answer = post("${hosts.notify}/2/files/list_folder/longpoll", body, "Content-Type" to "application/json", readTimeoutMs = (LONGPOLL_S + 100) * 1000) { waiting = it }
+        var wait: Wait? = null
+        val answer = try {
+            post("${hosts.notify}/2/files/list_folder/longpoll", body, "Content-Type" to "application/json", readTimeoutMs = (LONGPOLL_S + 100) * 1000) { c ->
+                wait = Wait(c).also { waiting = it }
+            }
+        } catch (e: RuntimeException) {
+            // disconnect() z iného vlákna môže spojenie zhodiť aj inou chybou než IOException.
+            if (wait?.cancelled == true) throw IOException("Čakanie zrušené", e) else throw e
+        } finally {
+            wait?.done = true
+        }
         val o = JSONObject(String(answer))
         return Change(o.getBoolean("changes"), o.optInt("backoff", 0))
     }
 
-    /** Vráti akciu, ktorá preruší práve prebiehajúce čakanie (nie neskoršie). Nevolať na hlavnom vlákne. */
+    /**
+     * Vráti akciu, ktorá preruší práve prebiehajúce čakanie (nie neskoršie) a skončí až s ním. Nevolať na hlavnom vlákne.
+     * Opakuje sa, lebo disconnect() počas pripájania alebo tesne pred čítaním odpovede nemá účinok.
+     */
     fun waitCanceller(): () -> Unit {
-        val c = waiting
-        return { c?.disconnect() }
+        val w = waiting
+        return {
+            w?.cancelled = true
+            while (w?.done == false) {
+                try {
+                    w.connection.disconnect()
+                } catch (_: RuntimeException) {
+                    // súbeh s čakajúcim vláknom; o chvíľu sa skúsi znova
+                }
+                Thread.sleep(CANCEL_RETRY_MS)
+            }
+        }
     }
 
     fun accountEmail(): String = rpc("users/get_current_account", null).getString("email")
@@ -185,6 +213,7 @@ class DropboxClient(
 
     companion object {
         private const val LONGPOLL_S = 300
+        private const val CANCEL_RETRY_MS = 50L
 
         /** Vymení kód, ktorý používateľ skopíroval, za trvalý token. */
         fun exchangeCode(appKey: String, code: String, verifier: String, hosts: Hosts = Hosts()): DropboxAuth.Tokens {
