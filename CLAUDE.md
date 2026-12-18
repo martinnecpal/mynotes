@@ -66,6 +66,8 @@ Zásady:
 - Zmena má prednosť pred zmazaním; pri zmene na oboch stranách ostane miestna verzia a druhá sa uloží ako kópia.
 - Nedotknutá poznámka (`Note.untouched`) sa nenahráva, kým v Dropboxe ostáva iná; prázdny Dropbox sa berie ako stratený
   priečinok a poznámky sa nahrajú znova.
+- Šetrenie API: po uložení iba `pushEdits` (nahratie bez zoznamu, najviac raz za 60 s, pri odchode hneď); zoznam súborov
+  len pri spustení, keď longpoll (5 min) ohlási zmenu, pri konflikte / novej / zmazanej poznámke a raz za hodinu.
 - Zápisy súborov poznámok idú pod `NoteRepository.lock`; synchronizácia mení súbory iba cez `LocalGate`
   (otvorenú rozpísanú poznámku `NotesViewModel` odmietne vymeniť).
 

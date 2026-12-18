@@ -52,6 +52,9 @@ class DropboxClient(
 
     private var accessToken: String? = null
 
+    /** Spojenie, ktoré práve čaká na zmeny. */
+    @Volatile private var waiting: HttpURLConnection? = null
+
     /** Pozícia po poslednom [list]; [waitForChange] čaká na zmeny od nej. */
     var cursor: String? = null
         private set
@@ -108,11 +111,21 @@ class DropboxClient(
         if (e.status == 409 && ("conflict" in e.message.orEmpty() || "not_found" in e.message.orEmpty())) false else throw e
     }
 
-    /** Čaká (najviac asi minútu a pol), kým sa v Dropboxe niečo nezmení. Vráti, koľko sekúnd treba potom počkať. */
-    fun waitForChange(cursor: String): Int {
+    /** [changed] = niečo sa zmenilo; [pauseS] = koľko sekúnd žiada Dropbox počkať pred ďalším volaním. */
+    class Change(val changed: Boolean, val pauseS: Int)
+
+    /** Čaká (jedno volanie, najviac asi 6 minút), kým sa v Dropboxe niečo nezmení. */
+    fun waitForChange(cursor: String): Change {
         val body = JSONObject().put("cursor", cursor).put("timeout", LONGPOLL_S).toString().toByteArray()
-        val answer = post("${hosts.notify}/2/files/list_folder/longpoll", body, "Content-Type" to "application/json", readTimeoutMs = (LONGPOLL_S + 100) * 1000)
-        return JSONObject(String(answer)).optInt("backoff", 0)
+        val answer = post("${hosts.notify}/2/files/list_folder/longpoll", body, "Content-Type" to "application/json", readTimeoutMs = (LONGPOLL_S + 100) * 1000) { waiting = it }
+        val o = JSONObject(String(answer))
+        return Change(o.getBoolean("changes"), o.optInt("backoff", 0))
+    }
+
+    /** Vráti akciu, ktorá preruší práve prebiehajúce čakanie (nie neskoršie). Nevolať na hlavnom vlákne. */
+    fun waitCanceller(): () -> Unit {
+        val c = waiting
+        return { c?.disconnect() }
     }
 
     fun accountEmail(): String = rpc("users/get_current_account", null).getString("email")
@@ -159,7 +172,7 @@ class DropboxClient(
     }
 
     companion object {
-        private const val LONGPOLL_S = 60
+        private const val LONGPOLL_S = 300
 
         /** Vymení kód, ktorý používateľ skopíroval, za trvalý token. */
         fun exchangeCode(appKey: String, code: String, verifier: String, hosts: Hosts = Hosts()): DropboxAuth.Tokens {
@@ -171,9 +184,10 @@ class DropboxClient(
             String(post("${hosts.api}/oauth2/token", form(*p).toByteArray(), "Content-Type" to "application/x-www-form-urlencoded")),
         )
 
-        private fun post(url: String, body: ByteArray?, vararg headers: Pair<String, String>, readTimeoutMs: Int = 60_000): ByteArray {
+        private fun post(url: String, body: ByteArray?, vararg headers: Pair<String, String>, readTimeoutMs: Int = 60_000, onOpen: (HttpURLConnection) -> Unit = {}): ByteArray {
             val c = URL(url).openConnection() as HttpURLConnection
             try {
+                onOpen(c)
                 c.requestMethod = "POST"
                 c.connectTimeout = 15_000
                 c.readTimeout = readTimeoutMs

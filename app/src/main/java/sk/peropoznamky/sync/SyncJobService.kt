@@ -16,7 +16,7 @@ class SyncJobService : JobService() {
 
     override fun onStartJob(params: JobParameters): Boolean {
         running[params.jobId] = scope.launch {
-            val ok = SyncManager.get(this@SyncJobService).sync()
+            val ok = SyncManager.get(this@SyncJobService).runJob(params.jobId)
             jobFinished(params, !ok)
         }
         return true

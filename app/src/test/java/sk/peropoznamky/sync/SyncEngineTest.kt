@@ -2,6 +2,7 @@ package sk.peropoznamky.sync
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -19,12 +20,13 @@ import java.io.IOException
 private class FakeRemote : RemoteStore {
     val files = LinkedHashMap<String, Pair<ByteArray, String>>()
     var transfers = 0
+    var lists = 0
     var beforeUpload: () -> Unit = {}
     private var counter = 0
 
     fun put(id: String, bytes: ByteArray) { files[id] = bytes to "r${++counter}" }
     private fun describe(id: String) = files.getValue(id).let { (b, rev) -> RemoteFile(id, ContentHash.of(b), rev) }
-    override fun list() = files.keys.map(::describe)
+    override fun list(): List<RemoteFile> { lists++; return files.keys.map(::describe) }
     override fun download(file: RemoteFile): ByteArray { transfers++; return files.getValue(file.id).first }
     override fun upload(id: String, bytes: ByteArray, rev: String?): RemoteFile? {
         beforeUpload().also { beforeUpload = {} }
@@ -52,6 +54,7 @@ class SyncEngineTest {
         val state = SyncState(File(dir, "stav"))
         var gate: LocalGate = DirectGate
         fun sync() = runBlocking { SyncEngine(repo, remote, state, gate).run() }
+        fun push() = runBlocking { SyncEngine(repo, remote, state, gate).pushEdits() }
         fun save(id: String, title: String) = repo.save(emptyNote(id).also { it.title = title; it.modified = 2000L })
         fun saveUntouched(id: String) = repo.save(emptyNote(id))
         fun title(id: String) = repo.load(id)?.title
@@ -153,7 +156,7 @@ class SyncEngineTest {
         b.gate = object : LocalGate {
             override suspend fun apply(id: String, note: Note?, commit: () -> Boolean) = false
         }
-        b.sync()
+        assertTrue(b.sync().incomplete)
         assertEquals("prvá", b.title("spolocna"))
         b.gate = DirectGate
         b.save("spolocna", "rozpísaná v B")
@@ -189,6 +192,34 @@ class SyncEngineTest {
         a.sync(); b.sync(); a.sync()
         assertEquals(setOf("prazdna"), b.repo.ids())
         assertEquals(setOf("prazdna"), a.repo.ids())
+    }
+
+    @Test fun editIsPushedWithoutListing() {
+        a.saveUntouched("prazdna")
+        a.save("spolocna", "úsporne")
+        val lists = remote.lists; val transfers = remote.transfers
+        assertTrue(a.push())
+        assertTrue(a.push()) // bez zmeny už nič neposiela
+        assertEquals(lists, remote.lists)
+        assertEquals(transfers + 1, remote.transfers)
+        b.sync()
+        assertEquals("úsporne", b.title("spolocna"))
+    }
+
+    @Test fun pushDetectsForeignChange() {
+        a.save("spolocna", "verzia A"); b.save("spolocna", "verzia B ")
+        a.sync()
+        assertFalse(b.push())
+        b.sync()
+        assertEquals(setOf("stála", "verzia B ", "verzia A" + SyncEngine.COPY_SUFFIX), b.titles())
+    }
+
+    @Test fun pushLeavesNewAndDeletedNotesToFullSync() {
+        a.save("nova", "nová")
+        assertFalse(a.push())
+        a.sync()
+        a.repo.delete("nova")
+        assertFalse(a.push())
     }
 
     @Test fun stateSurvivesRestart() {

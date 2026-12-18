@@ -48,20 +48,49 @@ class SyncEngine(
     private val gate: LocalGate,
     private val onTransfer: () -> Unit = {},
 ) {
-    /** [problems] = id poznámok, ktoré sa nedali prečítať; ostali nedotknuté. */
-    class Result(val localChanged: Boolean, val problems: Set<String>)
+    /**
+     * [problems] = id poznámok, ktoré sa nedali prečítať; ostali nedotknuté.
+     * [incomplete] = niečo sa odložilo (napr. rozpísaná poznámka), treba to skúsiť znova.
+     */
+    class Result(val localChanged: Boolean, val problems: Set<String>, val incomplete: Boolean)
 
     private var localChanged = false
+    private var postponed = false
     private val problems = LinkedHashSet<String>()
 
     suspend fun run(): Result {
         localChanged = false
         var passes = 0
+        var again: Boolean
         do {
             problems.clear()
-            val again = pass()
+            postponed = false
+            again = pass()
         } while (again && ++passes < MAX_PASSES)
-        return Result(localChanged, problems.toSet())
+        return Result(localChanged, problems.toSet(), again || postponed)
+    }
+
+    /**
+     * Úsporné odoslanie: upravené poznámky nahrá bez sťahovania zoznamu súborov. Či ich medzitým
+     * nezmenil niekto iný, stráži revízia pri nahrávaní. False = nestačí to, treba [run]
+     * (nová, zmazaná alebo nečitateľná poznámka, konflikt).
+     */
+    suspend fun pushEdits(): Boolean {
+        if (state.ids.isEmpty()) return false
+        val edited = ArrayList<Pair<String, String>>()
+        for (id in repo.ids() + state.ids) {
+            val here = repo.contentHash(id)
+            val base = state[id]
+            if (here != null && base == null && isUntouched(id)) continue
+            if (here == null || base == null) return false
+            if (here != base.hash) edited.add(id to base.rev)
+        }
+        problems.clear()
+        for ((id, rev) in edited) {
+            currentCoroutineContext().ensureActive()
+            if (!upload(id, rev)) return false
+        }
+        return problems.isEmpty()
     }
 
     /** Vráti true, ak treba porovnať znova (konflikt alebo súbežná zmena). */
@@ -110,7 +139,10 @@ class SyncEngine(
         val ok = gate.apply(id, null) {
             if (repo.contentHash(id) == expected) { repo.delete(id); true } else false
         }
-        if (!ok) return
+        if (!ok) {
+            postponed = true
+            return
+        }
         localChanged = true
         state.remove(id)
     }
@@ -129,7 +161,7 @@ class SyncEngine(
             val ok = gate.apply(id, note) {
                 repo.contentHash(id) == expected && staged.renameTo(repo.file(id))
             }
-            if (ok) localChanged = true
+            if (ok) localChanged = true else postponed = true
             return ok
         } finally {
             staged.delete()
