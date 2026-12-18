@@ -55,7 +55,13 @@ class NoteCanvasView(context: Context) : FrameLayout(context) {
         set(value) {
             if (field === value) return
             cancelEverything()
+            // Novšia verzia tej istej poznámky zo synchronizácie: pohľad ostane na mieste.
+            val sameNote = value != null && field?.note?.id == value.note.id
             field = value
+            if (sameNote) {
+                layer.invalidate()
+                return
+            }
             animator?.cancel()
             viewMatrix.reset()
             initialViewPending = true
@@ -116,6 +122,9 @@ class NoteCanvasView(context: Context) : FrameLayout(context) {
     private var lastEraseX = 0f
     private var lastEraseY = 0f
     private val strokeKinds = HashMap<InProgressStrokeId, Pair<BrushKind, NoteEditor>>()
+
+    /** Či sa práve kreslí alebo sa dokončuje ťah. */
+    val isDrawing: Boolean get() = drawPointerId != -1 || strokeKinds.isNotEmpty()
 
     // --- stav posúvania/zväčšovania prstami ---
     private val panPointers = LinkedHashSet<Int>()

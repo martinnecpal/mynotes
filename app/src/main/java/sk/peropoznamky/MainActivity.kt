@@ -19,8 +19,13 @@ class MainActivity : ComponentActivity() {
         setContent { App(vm) }
     }
 
+    override fun onStart() {
+        super.onStart()
+        vm.onForeground()
+    }
+
     override fun onStop() {
         super.onStop()
-        vm.saveSoon()
+        vm.onBackground()
     }
 }

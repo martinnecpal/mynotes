@@ -1,0 +1,262 @@
+package sk.peropoznamky.sync
+
+import android.app.job.JobInfo
+import android.app.job.JobScheduler
+import android.content.ComponentName
+import android.content.Context
+import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import sk.peropoznamky.BuildConfig
+import sk.peropoznamky.model.NoteRepository
+import java.io.File
+import java.io.IOException
+import java.util.Properties
+
+/** Otvorené okno aplikácie, ktoré musí vedieť o zmenách zo synchronizácie. */
+interface SyncHost : LocalGate {
+    suspend fun onSynced()
+}
+
+sealed interface SyncStatus {
+    data object Disconnected : SyncStatus
+    data object Waiting : SyncStatus
+    data object Running : SyncStatus
+    class Done(val time: Long, val problems: Int) : SyncStatus
+    class Failed(val message: String) : SyncStatus
+}
+
+/**
+ * Riadi synchronizáciu s Dropboxom: po uložení poznámky, priebežne pri otvorenej aplikácii
+ * (čakaním na zmeny v Dropboxe) a na pozadí cez JobScheduler.
+ */
+class SyncManager private constructor(private val ctx: Context) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val syncLock = Mutex()
+    private val requests = Channel<Unit>(Channel.CONFLATED)
+    private val account = AccountFile(File(ctx.noBackupFilesDir, "dropbox.properties"))
+    private val state by lazy { SyncState(File(ctx.noBackupFilesDir, "dropbox-stav.tsv")) }
+    private val repo = NoteRepository(File(ctx.filesDir, "notes"))
+    private val jobs = ctx.getSystemService(JobScheduler::class.java)
+
+    @Volatile private var client: DropboxClient? = account.refreshToken?.let { DropboxClient(APP_KEY, it) }
+    @Volatile var host: SyncHost? = null
+    private var foreground: Job? = null
+
+    var status by mutableStateOf<SyncStatus>(if (client == null) SyncStatus.Disconnected else SyncStatus.Waiting)
+        private set
+    var email by mutableStateOf(account.email)
+        private set
+
+    init {
+        scope.launch {
+            for (r in requests) {
+                sync()
+                delay(MIN_INTERVAL_MS) // pri súvislom písaní neposielať každý ťah zvlášť
+            }
+        }
+    }
+
+    val connected: Boolean get() = status != SyncStatus.Disconnected && client != null
+
+    /** Adresa na prihlásenie. Overovací reťazec sa uloží, lebo systém môže aplikáciu medzitým ukončiť. */
+    fun beginConnect(): String {
+        val verifier = DropboxAuth.newVerifier()
+        account.update { setProperty(AccountFile.VERIFIER, verifier) }
+        return DropboxAuth.authorizeUrl(APP_KEY, verifier)
+    }
+
+    /** Dokončí prihlásenie. Vráti text chyby alebo null. */
+    suspend fun finishConnect(code: String): String? = withContext(Dispatchers.IO) {
+        val verifier = account.verifier ?: return@withContext "Najprv otvor prihlásenie do Dropboxu."
+        try {
+            val t = DropboxClient.exchangeCode(APP_KEY, code.trim(), verifier)
+            val c = DropboxClient(APP_KEY, t.refreshToken)
+            val mail = try { c.accountEmail() } catch (e: IOException) { "" }
+            syncLock.withLock {
+                // Iný účet: starý stav by jeho chýbajúce poznámky považoval za zmazané.
+                if (t.accountId != account.accountId) state.clear()
+                account.update {
+                    setProperty(AccountFile.TOKEN, t.refreshToken)
+                    setProperty(AccountFile.ACCOUNT, t.accountId)
+                    setProperty(AccountFile.EMAIL, mail)
+                    remove(AccountFile.VERIFIER)
+                }
+                client = c
+                email = mail
+                status = SyncStatus.Waiting
+            }
+            withContext(Dispatchers.Main) { onForeground() }
+            null
+        } catch (e: DropboxException) {
+            Log.w(TAG, "Prihlásenie zlyhalo", e)
+            if (e.status == 400) "Kód nie je platný alebo vypršal. Skús to znova." else "Dropbox odpovedal chybou ${e.status}."
+        } catch (e: IOException) {
+            Log.w(TAG, "Prihlásenie zlyhalo", e)
+            "Dropbox nie je dostupný. Skontroluj pripojenie."
+        }
+    }
+
+    /** Odpojí zariadenie; poznámky ostanú v zariadení aj v Dropboxe. */
+    fun disconnect() {
+        foreground?.cancel()
+        scope.launch {
+            syncLock.withLock {
+                val c = client
+                forget()
+                try {
+                    c?.revoke()
+                } catch (e: IOException) {
+                    Log.w(TAG, "Zrušenie prístupu v Dropboxe zlyhalo", e)
+                }
+            }
+        }
+    }
+
+    private fun forget() {
+        account.update { remove(AccountFile.TOKEN) }
+        client = null
+        jobs.cancel(JOB_ONCE)
+        jobs.cancel(JOB_PERIODIC)
+        status = SyncStatus.Disconnected
+    }
+
+    fun request() {
+        if (client != null) requests.trySend(Unit)
+    }
+
+    /** Kým je aplikácia na obrazovke, zmeny z iných zariadení prichádzajú priebežne. */
+    fun onForeground() {
+        foreground?.cancel()
+        if (client == null) return
+        if (jobs.getPendingJob(JOB_PERIODIC) == null) {
+            schedule(JOB_PERIODIC) { setPeriodic(PERIOD_MS).setPersisted(true) }
+        }
+        foreground = scope.launch {
+            while (isActive) {
+                val ok = sync()
+                val c = client ?: return@launch
+                val cursor = c.cursor
+                val pause = if (!ok || cursor == null) RETRY_S else try {
+                    c.waitForChange(cursor)
+                } catch (e: IOException) {
+                    Log.i(TAG, "Čakanie na zmeny prerušené: ${e.message}")
+                    RETRY_S
+                }
+                delay(pause * 1000L)
+            }
+        }
+    }
+
+    /** Pri odchode z aplikácie: dokončiť hneď, a ak nie je sieť alebo systém aplikáciu ukončí, neskôr. */
+    fun onBackground() {
+        foreground?.cancel()
+        if (client == null) return
+        request()
+        schedule(JOB_ONCE) { setPersisted(true) }
+    }
+
+    private fun schedule(id: Int, setup: JobInfo.Builder.() -> Unit) {
+        val job = JobInfo.Builder(id, ComponentName(ctx, SyncJobService::class.java))
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            .apply(setup)
+            .build()
+        if (jobs.schedule(job) != JobScheduler.RESULT_SUCCESS) Log.w(TAG, "Úloha $id sa nenaplánovala")
+    }
+
+    /** Jedna synchronizácia. False = nepodarila sa a má zmysel skúsiť ju neskôr. */
+    suspend fun sync(): Boolean = withContext(Dispatchers.IO) {
+        syncLock.withLock {
+            val c = client ?: return@withLock true
+            try {
+                val h = host
+                val r = SyncEngine(repo, c, state, h ?: DirectGate) { status = SyncStatus.Running }.run()
+                if (r.localChanged) h?.onSynced()
+                if (r.problems.isNotEmpty()) Log.w(TAG, "Nečitateľné poznámky: ${r.problems}")
+                status = SyncStatus.Done(System.currentTimeMillis(), r.problems.size)
+                true
+            } catch (e: CancellationException) {
+                status = SyncStatus.Waiting
+                throw e
+            } catch (e: DropboxAuthException) {
+                Log.w(TAG, "Prístup zrušený", e)
+                forget()
+                status = SyncStatus.Failed("Dropbox treba znova pripojiť")
+                true
+            } catch (e: DropboxException) {
+                Log.w(TAG, "Synchronizácia zlyhala", e)
+                status = SyncStatus.Failed(explain(e))
+                false
+            } catch (e: IOException) {
+                Log.w(TAG, "Synchronizácia zlyhala", e)
+                status = SyncStatus.Failed("Bez spojenia, skúsi sa znova")
+                false
+            } catch (e: Exception) {
+                Log.e(TAG, "Neočakávaná chyba synchronizácie", e)
+                status = SyncStatus.Failed("Synchronizácia zlyhala")
+                false
+            }
+        }
+    }
+
+    private fun explain(e: DropboxException) = when {
+        "insufficient_space" in e.message.orEmpty() -> "V Dropboxe nie je miesto"
+        "missing_scope" in e.message.orEmpty() -> "Aplikácii v Dropboxe chýbajú oprávnenia"
+        else -> "Chyba Dropboxu (${e.status}), skúsi sa znova"
+    }
+
+    /** Údaje účtu mimo zálohy Androidu, aby sa token nedostal do iného zariadenia. */
+    private class AccountFile(private val file: File) {
+        private val p = Properties().apply { if (file.exists()) file.inputStream().use { load(it) } }
+        val refreshToken: String? get() = p.getProperty(TOKEN)
+        val accountId: String? get() = p.getProperty(ACCOUNT)
+        val email: String get() = p.getProperty(EMAIL, "")
+        val verifier: String? get() = p.getProperty(VERIFIER)
+
+        @Synchronized fun update(change: Properties.() -> Unit) {
+            p.change()
+            val tmp = File(file.path + ".tmp")
+            tmp.outputStream().use { p.store(it, null) }
+            if (!tmp.renameTo(file)) throw IOException("Účet sa nepodarilo uložiť")
+        }
+
+        companion object {
+            const val TOKEN = "refresh_token"
+            const val ACCOUNT = "account_id"
+            const val EMAIL = "email"
+            const val VERIFIER = "verifier"
+        }
+    }
+
+    companion object {
+        private const val TAG = "DropboxSync"
+        private const val APP_KEY = BuildConfig.DROPBOX_APP_KEY
+        private const val JOB_ONCE = 1
+        private const val JOB_PERIODIC = 2
+        private const val PERIOD_MS = 60 * 60 * 1000L
+        private const val MIN_INTERVAL_MS = 10_000L
+        private const val RETRY_S = 30
+
+        /** Bez app key (ostrá verzia) je synchronizácia vypnutá a v UI sa nezobrazí. */
+        val available get() = APP_KEY.isNotEmpty()
+
+        @Volatile private var instance: SyncManager? = null
+
+        fun get(context: Context): SyncManager = instance ?: synchronized(this) {
+            instance ?: SyncManager(context.applicationContext).also { instance = it }
+        }
+    }
+}

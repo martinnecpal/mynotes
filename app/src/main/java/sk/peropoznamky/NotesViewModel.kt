@@ -12,22 +12,24 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import sk.peropoznamky.model.Note
 import sk.peropoznamky.model.NoteEditor
 import sk.peropoznamky.model.NoteMeta
 import sk.peropoznamky.model.NoteRepository
 import sk.peropoznamky.model.PageFormat
 import sk.peropoznamky.model.Paper
+import sk.peropoznamky.sync.SyncHost
+import sk.peropoznamky.sync.SyncManager
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class NotesViewModel(app: Application) : AndroidViewModel(app) {
+class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
     private val repo = NoteRepository(File(app.filesDir, "notes"))
-    private val saveLock = Mutex()
+    private val saveLock = NoteRepository.lock
     private var saveJob: Job? = null
     private var dirty = false
     private val prefs = app.getSharedPreferences("nastavenia", android.content.Context.MODE_PRIVATE)
@@ -49,7 +51,13 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var error by mutableStateOf<String?>(null)
 
+    /** Synchronizácia s Dropboxom; null, ak v tejto verzii nie je zapnutá. */
+    val sync: SyncManager? = if (SyncManager.available) SyncManager.get(app) else null
+    /** Či sa na plátne práve kreslí (nastavuje UI). */
+    var isDrawing: () -> Boolean = { false }
+
     init {
+        sync?.host = this
         viewModelScope.launch {
             refreshList()
             val first = notes.firstOrNull()
@@ -65,14 +73,17 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
         if (editor?.note?.id == id) return
         viewModelScope.launch {
             saveNow()
-            val note = try {
-                withContext(Dispatchers.IO) { repo.load(id) }
-            } catch (e: Exception) {
-                error = "Poznámku sa nepodarilo otvoriť: ${e.message}"
-                null
-            } ?: return@launch
-            editor = NoteEditor(note, onChange = ::onEdited)
-            revision++
+            // Pod zámkom, aby synchronizácia nevymenila súbor medzi načítaním a zobrazením.
+            saveLock.withLock {
+                val note = try {
+                    withContext(Dispatchers.IO) { repo.load(id) }
+                } catch (e: Exception) {
+                    error = "Poznámku sa nepodarilo otvoriť: ${e.message}"
+                    null
+                } ?: return@launch
+                editor = NoteEditor(note, onChange = ::onEdited)
+                revision++
+            }
         }
     }
 
@@ -94,13 +105,46 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
         val id = editor?.note?.id ?: return
         viewModelScope.launch {
             saveJob?.cancel()
-            dirty = false
-            withContext(Dispatchers.IO) { repo.delete(id) }
-            editor = null
-            refreshList()
-            val next = notes.firstOrNull()
-            if (next != null) open(next.id) else newNote()
+            saveLock.withLock {
+                dirty = false
+                withContext(Dispatchers.IO) { repo.delete(id) }
+                editor = null
+            }
+            openFirst()
+            sync?.request()
         }
+    }
+
+    private suspend fun openFirst() {
+        refreshList()
+        val next = notes.firstOrNull()
+        if (next != null) open(next.id) else newNote()
+    }
+
+    /** Zmena zo synchronizácie. Otvorenú poznámku s neuloženou zmenou alebo rozpísaným ťahom odmietne. */
+    override suspend fun apply(id: String, note: Note?, commit: () -> Boolean): Boolean = withContext(Dispatchers.Main) {
+        var closed = false
+        val ok = saveLock.withLock {
+            val ed = editor?.takeIf { it.note.id == id }
+            if (ed != null && (dirty || ed.isErasing || isDrawing())) return@withLock false
+            if (!commit()) return@withLock false
+            if (ed != null) {
+                editor = note?.let { NoteEditor(it, onChange = ::onEdited) }
+                closed = note == null
+                revision++
+            }
+            true
+        }
+        if (closed) openFirst()
+        ok
+    }
+
+    override suspend fun onSynced() = withContext(Dispatchers.Main) { refreshList() }
+
+    fun onForeground() { sync?.onForeground() }
+
+    override fun onCleared() {
+        if (sync?.host === this) sync.host = null
     }
 
     /** Zmení veľkosť strany aktuálnej poznámky a zapamätá si ju pre nové poznámky. */
@@ -119,17 +163,20 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Uloží hneď (napr. pri odchode z aplikácie). */
-    fun saveSoon() {
-        viewModelScope.launch(NonCancellable) { saveNow() }
+    /** Pri odchode z aplikácie uloží hneď a potom zosynchronizuje. */
+    fun onBackground() {
+        viewModelScope.launch(NonCancellable) {
+            saveNow()
+            sync?.onBackground()
+        }
     }
 
     private suspend fun saveNow() {
-        val ed = editor ?: return
-        if (!dirty) return
-        dirty = false
-        val snap = ed.note.snapshot()
         saveLock.withLock {
+            val ed = editor ?: return
+            if (!dirty) return
+            dirty = false
+            val snap = ed.note.snapshot()
             try {
                 withContext(Dispatchers.IO + NonCancellable) { repo.save(snap) }
             } catch (e: Exception) {
@@ -138,5 +185,6 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         refreshList()
+        if (!dirty) sync?.request()
     }
 }
