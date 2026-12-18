@@ -26,7 +26,7 @@ class DropboxClientTest {
         }
     }
     private val url = "http://127.0.0.1:${server.localPort}"
-    private val client = DropboxClient("kluc", "obnova", DropboxClient.Hosts(url, url, url))
+    private val client = DropboxClient("kluc", "obnova", hosts = DropboxClient.Hosts(url, url, url))
 
     private fun handle(socket: Socket) {
         val input = socket.getInputStream().buffered()
@@ -71,6 +71,23 @@ class DropboxClientTest {
         assertEquals(listOf("b" to "r2"), client.list().map { it.id to it.rev })
         assertEquals("c2", client.cursor)
         assertEquals("c1", JSONObject(String(requests[1].body)).getString("cursor"))
+    }
+
+    @Test fun missingSubfolderIsCreated() {
+        var created = false
+        answer = { r ->
+            when {
+                r.path.endsWith("/create_folder_v2") -> { created = true; json("{}") }
+                r.path.endsWith("/upload") -> json("""{"content_hash":"h","rev":"r1"}""")
+                created -> json("""{"entries":[],"cursor":"c","has_more":false}""")
+                else -> 409 to """{"error_summary":"path/not_found/.."}""".toByteArray()
+            }
+        }
+        val c = DropboxClient("kluc", "obnova", "/debug", DropboxClient.Hosts(url, url, url))
+        assertTrue(c.list().isEmpty())
+        assertEquals("c", c.cursor)
+        c.upload("a", byteArrayOf(1), null)
+        assertEquals("/debug/a.ppn", JSONObject(requests.last().arg!!).getString("path"))
     }
 
     @Test fun uploadSendsRevisionAndReportsConflict() {

@@ -4,7 +4,7 @@ Android aplikácia na ručne písané poznámky so stylusom (S Pen).
 Cieľové zariadenie: **Samsung Galaxy Tab S11 Ultra** (Android 16, 14,6", S Pen bez Bluetooth).
 Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit správy píš po slovensky.
 
-## Stav a funkcie (verzia 0.3)
+## Stav a funkcie (verzia 0.4)
 
 - Zoznam poznámok vľavo (skrývateľný ☰), dole náhľad celej poznámky (minimapa) s obdĺžnikom
   viditeľnej časti; ťuknutie/ťahanie v náhľade presunie plátno.
@@ -36,7 +36,7 @@ app/src/main/java/sk/peropoznamky/
   PaperPainter.kt   kreslenie papiera a ťahov (obrazovka, náhľad aj export)
   Exporter.kt       PDF a PNG
   NotesViewModel.kt stav, otváranie/vytváranie/mazanie, odložené ukladanie (800 ms, snapshot na hlavnom vlákne)
-  sync/             synchronizácia s Dropboxom (zatiaľ iba DEBUG verzia)
+  sync/             synchronizácia s Dropboxom
     SyncEngine.kt     porovnanie miestne / vzdialené / posledná zhoda; konflikty (čistý Kotlin, testy na JVM)
     SyncState.kt      stav poslednej zhody (noBackupFilesDir)
     DropboxClient.kt  Dropbox HTTP API + OAuth PKCE, bez SDK (testy proti miestnemu serveru)
@@ -59,10 +59,10 @@ Zásady:
 
 ## Synchronizácia s Dropboxom
 
-- Zapnutá, len keď je `BuildConfig.DROPBOX_APP_KEY` neprázdny: DEBUG ho berie z `local.properties`
-  (`dropbox.appKey=…`), release ho má prázdny. Povolenia a `SyncJobService` sú iba v `app/src/debug/AndroidManifest.xml`.
+- Zapnutá, len keď je `BuildConfig.DROPBOX_APP_KEY` neprázdny: lokálne z `local.properties` (`dropbox.appKey=…`),
+  v CI zo Secret `DROPBOX_APP_KEY` (bez neho zostavenie zlyhá).
 - Dropbox aplikácia typu *App folder*, oprávnenia `files.metadata.read`, `files.content.read`, `files.content.write`.
-  Pre DEBUG a ostrú verziu používaj dve rôzne Dropbox aplikácie, aby sa nezmiešali testovacie a skutočné poznámky.
+  Ostrá verzia ukladá do koreňa priečinka aplikácie, DEBUG do `/debug` (`BuildConfig.DROPBOX_FOLDER`).
 - Zmena má prednosť pred zmazaním; pri zmene na oboch stranách ostane miestna verzia a druhá sa uloží ako kópia.
 - Nedotknutá poznámka (`Note.untouched`) sa nenahráva, kým v Dropboxe ostáva iná; prázdny Dropbox sa berie ako stratený
   priečinok a poznámky sa nahrajú znova.

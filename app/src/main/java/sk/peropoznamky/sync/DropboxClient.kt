@@ -38,10 +38,11 @@ object DropboxAuth {
 private fun form(vararg p: Pair<String, String>) =
     p.joinToString("&") { (k, v) -> "$k=" + URLEncoder.encode(v, "UTF-8") }
 
-/** Malý klient Dropbox HTTP API. Poznámky sú v koreni priečinka aplikácie ako <id>.ppn. */
+/** Malý klient Dropbox HTTP API. Poznámky sú v [folder] (prázdny = koreň priečinka aplikácie) ako <id>.ppn. */
 class DropboxClient(
     private val appKey: String,
     private val refreshToken: String,
+    private val folder: String = "",
     private val hosts: Hosts = Hosts(),
 ) : RemoteStore {
     class Hosts(
@@ -61,7 +62,7 @@ class DropboxClient(
 
     override fun list(): List<RemoteFile> {
         val found = LinkedHashMap<String, RemoteFile>()
-        var page = rpc("files/list_folder", JSONObject().put("path", "").put("limit", 2000))
+        var page = firstPage()
         while (true) {
             val entries = page.getJSONArray("entries")
             for (i in 0 until entries.length()) {
@@ -75,6 +76,17 @@ class DropboxClient(
                 return found.values.toList()
             }
             page = rpc("files/list_folder/continue", JSONObject().put("cursor", next))
+        }
+    }
+
+    private fun firstPage(): JSONObject {
+        val arg = JSONObject().put("path", folder).put("limit", 2000)
+        return try {
+            rpc("files/list_folder", arg)
+        } catch (e: DropboxException) {
+            if (folder.isEmpty() || e.status != 409 || "not_found" !in e.message.orEmpty()) throw e
+            rpc("files/create_folder_v2", JSONObject().put("path", folder))
+            rpc("files/list_folder", arg)
         }
     }
 
@@ -133,7 +145,7 @@ class DropboxClient(
     /** Zruší prístup tohto zariadenia. */
     fun revoke() { rpc("auth/token/revoke", null) }
 
-    private fun path(id: String) = "/$id${NoteRepository.EXT}"
+    private fun path(id: String) = "$folder/$id${NoteRepository.EXT}"
 
     private fun remoteFile(id: String, e: JSONObject) = RemoteFile(id, e.getString("content_hash"), e.getString("rev"))
 
