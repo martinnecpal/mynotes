@@ -5,7 +5,7 @@ Cieľové zariadenie: **Samsung Galaxy Tab S11 Ultra** (Android 16, 14,6", S Pen
 Používa sa aj na telefóne s perom (pozri úskalia Ink).
 Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit správy píš po slovensky.
 
-## Stav a funkcie (verzia 0.4)
+## Stav a funkcie (verzia 0.5)
 
 - Zoznam poznámok vľavo (skrývateľný ☰), dole náhľad celej poznámky (minimapa) s obdĺžnikom
   viditeľnej časti; ťuknutie/ťahanie v náhľade presunie plátno.
@@ -21,6 +21,7 @@ Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit spr
   veľkosť delená na A4) a PNG.
 - Synchronizácia medzi zariadeniami cez Dropbox (podrobnosti nižšie).
 - „Zavrieť aplikáciu“ v ponuke ⋮: najprv uloží, potom zavrie a odstráni z nedávnych aplikácií.
+- Pri otvorení ponúkne novšiu verziu z GitHubu a nainštaluje ju (podrobnosti nižšie).
 
 ## Štruktúra
 
@@ -46,6 +47,11 @@ app/src/main/java/sk/peropoznamky/
     ContentHash.kt    odtlačok obsahu súboru podľa Dropboxu (content_hash)
     SyncJobService.kt synchronizácia na pozadí (JobScheduler)
     SyncManager.kt    účet, spúšťanie (po uložení, longpoll v popredí, JobScheduler na pozadí), stav pre UI
+  update/           aktualizácia aplikácie z GitHub Releases
+    ReleaseClient.kt  posledné vydanie a stiahnutie APK (čistý Kotlin, testy proti miestnemu serveru)
+    UpdateSchedule.kt kedy kontrolovať a ponúknuť (čistý Kotlin)
+    UpdateManager.kt  stav pre UI, inštalácia cez PackageInstaller, UpdateReceiver
+  ui/UpdateUi.kt    okná aktualizácie
   ui/SyncUi.kt      riadok stavu v zozname, dialógy pripojenia
   ui/App.kt         Compose UI (zoznam, lišty, dialógy); plátno a náhľad cez AndroidView
   ui/PageDialogs.kt dialóg veľkosti strany
@@ -75,6 +81,14 @@ Zásady:
   len pri spustení, keď longpoll (5 min) ohlási zmenu, pri konflikte / novej / zmazanej poznámke a raz za hodinu.
 - Zápisy súborov poznámok idú pod `NoteRepository.lock`; synchronizácia mení súbory iba cez `LocalGate`
   (otvorenú rozpísanú poznámku `NotesViewModel` odmietne vymeniť).
+
+## Aktualizácia aplikácie
+
+- Iba v ostrej verzii (`UpdateManager.available`). Kontrola pri otvorení najviac raz za 6 h, „Neskôr“ odloží tú istú
+  verziu o 24 h; „Skontrolovať aktualizáciu“ v ponuke ⋮ kontroluje vždy.
+- Verzia sa berie zo značky vydania `v<verzia>-build<n>`, `versionCode` = 100 + n. Tvar značky, názov
+  `PeroPoznamky.apk` ani číslo 100 v `build.yml` nemeň, staršie aplikácie by aktualizáciu nenašli.
+- Pred inštaláciou sa uložia poznámky; ak sa to nepodarí, inštalácia sa nespustí.
 
 ## Verzie a knižnice
 
@@ -152,6 +166,8 @@ Toto je najrýchlejší cyklus – Claude vidí obrazovku tabletu aj logy.
 ## Vydanie novej verzie
 
 1. Pri nových funkciách zvýš `versionName` v `app/build.gradle.kts` (`versionCode` rieši CI).
+   Zmeny iba v `*.md`, testoch, `scripts/` a šablónach issue nevydajú novú verziu (`paths-ignore`); ak treba vydať
+   napriek tomu, spusti ručne `gh workflow run build.yml --ref main`.
 2. Spusti testy a zostavenie lokálne, PR, po schválení merge do `main`.
 3. GitHub Actions (`.github/workflows/build.yml`) spustí testy, zostaví release APK podpísané kľúčom zo
    Secrets `KEYSTORE_BASE64` + `KEYSTORE_PASSWORD`, overí otlačok certifikátu a zverejní ho v Releases.

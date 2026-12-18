@@ -10,7 +10,10 @@ Ladené na Samsung Galaxy Tab S11 Ultra (Android 16).
 2. Po stiahnutí ťukni na oznámenie (alebo Moje súbory › Stiahnuté súbory).
 3. Povoľ inštaláciu z tohto zdroja a pri hláške Play Protect zvoľ „Aj tak nainštalovať“.
 
-Novšia verzia sa inštaluje rovnako, prepíše starú a poznámky zostanú.
+Od verzie 0.5 aplikácia novšiu verziu ponúkne sama: ťukni na **Aktualizovať** a potvrď inštaláciu, poznámky zostanú.
+Pri prvej aktualizácii treba raz povoliť inštaláciu z tejto aplikácie. Skontrolovať sa dá aj ručne v menu ⋮.
+Ak sa ozve Play Protect, rozbaľ podrobnosti a zvoľ „Aj tak nainštalovať“.
+Staršia verzia sa aktualizuje rovnako ako pri prvej inštalácii.
 
 ## Ovládanie
 

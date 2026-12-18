@@ -22,6 +22,7 @@ import sk.peropoznamky.model.PageFormat
 import sk.peropoznamky.model.Paper
 import sk.peropoznamky.sync.SyncHost
 import sk.peropoznamky.sync.SyncManager
+import sk.peropoznamky.update.UpdateManager
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -53,6 +54,8 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
 
     /** Synchronizácia s Dropboxom; null, ak v tejto verzii nie je zapnutá. */
     val sync: SyncManager? = if (SyncManager.available) SyncManager.get(app) else null
+    /** Aktualizácie z GitHubu; null v DEBUG verzii. */
+    val update: UpdateManager? = if (UpdateManager.available) UpdateManager.get(app) else null
     /** Či sa na plátne práve kreslí (nastavuje UI). */
     var isDrawing: () -> Boolean = { false }
 
@@ -141,7 +144,10 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
 
     override suspend fun onSynced() = withContext(Dispatchers.Main) { refreshList() }
 
-    fun onForeground() { sync?.onForeground() }
+    fun onForeground() {
+        sync?.onForeground()
+        update?.checkOnStart()
+    }
 
     override fun onCleared() {
         if (sync?.host === this) sync.host = null
@@ -177,6 +183,12 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
             saveNow()
             sync?.onBackground()
         }
+    }
+
+    /** Pred aktualizáciou (aplikácia sa pri nej ukončí): uloží a vráti, či je všetko uložené. */
+    suspend fun saveBeforeUpdate(): Boolean {
+        saveNow()
+        return !dirty
     }
 
     /** Uloží hneď (ak sú neuložené zmeny). */
