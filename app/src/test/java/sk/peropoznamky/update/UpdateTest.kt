@@ -1,5 +1,6 @@
 package sk.peropoznamky.update
 
+import android.content.pm.PackageInstaller
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -75,6 +76,14 @@ class UpdateTest {
         assertEquals(1f, last)
         assertThrows(IOException::class.java) { client.download(release(data, "00"), ByteArrayOutputStream()) {} }
         assertThrows(IOException::class.java) { client.download(release(ByteArray(5)), ByteArrayOutputStream()) {} }
+    }
+
+    @Test fun playProtectRejectionIsExplained() {
+        val aborted = PackageInstaller.STATUS_FAILURE_ABORTED
+        assertNull(installError(aborted, "INSTALL_FAILED_ABORTED: User rejected permissions"))
+        assertNull(installError(aborted, null))
+        val text = installError(aborted, "INSTALL_FAILED_VERIFICATION_FAILURE: Install not allowed for file:///data/app/vmdl870158939.tmp")
+        assertTrue("Play Protect" in text!!)
     }
 
     @Test fun checksOncePerInterval() {

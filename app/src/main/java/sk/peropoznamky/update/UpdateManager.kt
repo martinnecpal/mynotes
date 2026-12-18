@@ -165,18 +165,10 @@ class UpdateManager private constructor(private val ctx: Context) {
                 state = if (confirm != null) UpdateState.Confirm(confirm) else UpdateState.Failed("Systém neotvoril inštaláciu.")
             }
             PackageInstaller.STATUS_SUCCESS -> state = UpdateState.Idle
-            PackageInstaller.STATUS_FAILURE_ABORTED -> state = UpdateState.Idle // používateľ inštaláciu zrušil
             else -> {
                 val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-                Log.w(TAG, "Inštalácia zlyhala ($status): $detail")
-                state = UpdateState.Failed(
-                    when (status) {
-                        PackageInstaller.STATUS_FAILURE_CONFLICT -> "Nová verzia má iný podpis, nedá sa nainštalovať. Aplikáciu neodinštaluj, prišiel by si o poznámky."
-                        PackageInstaller.STATUS_FAILURE_STORAGE -> "Na aktualizáciu nie je dosť miesta."
-                        PackageInstaller.STATUS_FAILURE_BLOCKED -> "Inštaláciu zablokovalo zariadenie."
-                        else -> "Inštalácia zlyhala: $detail"
-                    },
-                )
+                Log.w(TAG, "Inštalácia neprebehla ($status): $detail")
+                state = installError(status, detail)?.let { UpdateState.Failed(it) } ?: UpdateState.Idle
             }
         }
     }
@@ -195,6 +187,18 @@ class UpdateManager private constructor(private val ctx: Context) {
 
         fun get(context: Context): UpdateManager = instance ?: UpdateManager(context.applicationContext).also { instance = it }
     }
+}
+
+/** Vysvetlenie neúspešnej inštalácie; null, ak ju používateľ sám zrušil. */
+internal fun installError(status: Int, detail: String?): String? = when (status) {
+    // Zamietnutie kontrolou (Play Protect) má rovnaký stav ako zrušenie používateľom, líši sa iba textom.
+    PackageInstaller.STATUS_FAILURE_ABORTED -> if ("VERIFICATION" !in detail.orEmpty()) null else
+        "Inštaláciu zastavila kontrola aplikácií Google Play Protect. Skús to znova cez ⋮ › Skontrolovať aktualizáciu " +
+            "a v jej okne rozbaľ podrobnosti a zvoľ „Aj tak nainštalovať“. Aplikáciu neodinštaluj, prišiel by si o poznámky."
+    PackageInstaller.STATUS_FAILURE_CONFLICT -> "Nová verzia má iný podpis, nedá sa nainštalovať. Aplikáciu neodinštaluj, prišiel by si o poznámky."
+    PackageInstaller.STATUS_FAILURE_STORAGE -> "Na aktualizáciu nie je dosť miesta."
+    PackageInstaller.STATUS_FAILURE_BLOCKED -> "Inštaláciu zablokovalo zariadenie."
+    else -> "Inštalácia zlyhala: $detail"
 }
 
 /** Výsledok inštalácie od systému. */
