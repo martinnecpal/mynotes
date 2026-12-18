@@ -2,6 +2,7 @@
 
 Android aplikácia na ručne písané poznámky so stylusom (S Pen).
 Cieľové zariadenie: **Samsung Galaxy Tab S11 Ultra** (Android 16, 14,6", S Pen bez Bluetooth).
+Používa sa aj na telefóne s perom (pozri úskalia Ink).
 Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit správy píš po slovensky.
 
 ## Stav a funkcie (verzia 0.4)
@@ -18,6 +19,8 @@ Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit spr
   Naposledy zvolená veľkosť je predvolená pre nové poznámky.
 - Automatické ukladanie, export do PDF (pri stranách 1 strana = 1 strana PDF v zvolenej veľkosti; bez strán skutočná
   veľkosť delená na A4) a PNG.
+- Synchronizácia medzi zariadeniami cez Dropbox (podrobnosti nižšie).
+- „Zavrieť aplikáciu“ v ponuke ⋮: najprv uloží, potom zavrie a odstráni z nedávnych aplikácií.
 
 ## Štruktúra
 
@@ -40,6 +43,8 @@ app/src/main/java/sk/peropoznamky/
     SyncEngine.kt     porovnanie miestne / vzdialené / posledná zhoda; konflikty (čistý Kotlin, testy na JVM)
     SyncState.kt      stav poslednej zhody (noBackupFilesDir)
     DropboxClient.kt  Dropbox HTTP API + OAuth PKCE, bez SDK (testy proti miestnemu serveru)
+    ContentHash.kt    odtlačok obsahu súboru podľa Dropboxu (content_hash)
+    SyncJobService.kt synchronizácia na pozadí (JobScheduler)
     SyncManager.kt    účet, spúšťanie (po uložení, longpoll v popredí, JobScheduler na pozadí), stav pre UI
   ui/SyncUi.kt      riadok stavu v zozname, dialógy pripojenia
   ui/App.kt         Compose UI (zoznam, lišty, dialógy); plátno a náhľad cez AndroidView
@@ -81,6 +86,9 @@ Zásady:
 - `StrokeInputBatch.getToolType()`, `getStrokeUnitLengthCm()` volaj ako metódy (property syntax nefunguje).
 - `setNoiseSeed` je experimentálne (opt-in); naše štetce šum nepoužívajú, ukladá sa 0.
 - `CanvasStrokeRenderer.draw(canvas, stroke, matrix)` transformáciu na plátno **neaplikuje** – najprv `canvas.concat(matrix)`.
+- Na telefónoch (najmenšia šírka < 600 dp) sa hotové ťahy kreslia cez `Path` namiesto `Mesh`
+  (`PaperPainter.forcePathRendering`), lebo Mesh tam zrejme spôsoboval zvislé ostne (#15). Na tablete ostáva rýchlejší Mesh.
+  Rozpísaný ťah kreslí Ink sám, tam sa to prepnúť nedá.
 - Natívne knižnice Ink sa nedajú načítať v JVM testoch (ani Robolectric) – testuj model, nie Ink.
 
 ## Zostavenie v cloudovom prostredí Claude Code
@@ -161,4 +169,4 @@ Iný kľúč = aktualizácia sa nenainštaluje a odinštalovanie zmaže poznámk
 
 - Náhľad (miniatúra) pri každej poznámke v zozname.
 - Prevod rukopisu na text (ML Kit Digital Ink, offline, podporuje slovenčinu).
-- Vyhľadávanie, záloha/synchronizácia; presúvanie strán.
+- Vyhľadávanie; presúvanie strán.
