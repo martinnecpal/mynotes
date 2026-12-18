@@ -1,5 +1,6 @@
 package sk.peropoznamky
 
+import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
@@ -14,7 +15,7 @@ import kotlin.math.floor
 
 /** Kreslí papier a ťahy; spoločné pre obrazovku aj export. */
 class PaperPainter(private val density: Float) {
-    val renderer: CanvasStrokeRenderer = CanvasStrokeRenderer.create()
+    val renderer: CanvasStrokeRenderer = CanvasStrokeRenderer.create(forcePathRendering)
     val spacing = 36f * density
 
     private val linePaint = Paint().apply {
@@ -110,5 +111,14 @@ class PaperPainter(private val density: Float) {
     companion object {
         /** Plocha pod stranami. */
         val DESK = Color.rgb(0xE4, 0xE6, 0xEA)
+
+        /**
+         * Na telefónoch kreslíme ťahy cez Path namiesto Mesh: GPU niektorých telefónov
+         * dekódujú zhustené súradnice vrcholov nepresne a ťahy sa roztiahnu na zvislé „ostne“
+         * až po okraj ohraničenia ťahu. Na tablete Mesh funguje a je rýchlejší.
+         */
+        val forcePathRendering: Boolean by lazy {
+            Resources.getSystem().configuration.smallestScreenWidthDp < 600
+        }
     }
 }
