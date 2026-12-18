@@ -54,7 +54,9 @@ class SyncManager private constructor(private val ctx: Context) {
 
     @Volatile private var client: DropboxClient? = account.refreshToken?.let { DropboxClient(APP_KEY, it) }
     @Volatile var host: SyncHost? = null
-    private var foreground: Job? = null
+    @Volatile private var foreground: Job? = null
+    /** Môže byť niečo neodoslané. Po spustení to nevieme, preto true. */
+    @Volatile private var unsent = true
 
     var status by mutableStateOf<SyncStatus>(if (client == null) SyncStatus.Disconnected else SyncStatus.Waiting)
         private set
@@ -64,7 +66,9 @@ class SyncManager private constructor(private val ctx: Context) {
     init {
         scope.launch {
             for (r in requests) {
-                sync()
+                val ok = sync(onlyUnsent = true)
+                // Opakovať má zmysel len pri otvorenej aplikácii, inak to dokončí úloha na pozadí.
+                if ((!ok || unsent) && foreground?.isActive == true) requests.trySend(Unit)
                 delay(MIN_INTERVAL_MS) // pri súvislom písaní neposielať každý ťah zvlášť
             }
         }
@@ -112,7 +116,7 @@ class SyncManager private constructor(private val ctx: Context) {
 
     /** Odpojí zariadenie; poznámky ostanú v zariadení aj v Dropboxe. */
     fun disconnect() {
-        foreground?.cancel()
+        stopWaiting()
         scope.launch {
             syncLock.withLock {
                 val c = client
@@ -134,24 +138,35 @@ class SyncManager private constructor(private val ctx: Context) {
         status = SyncStatus.Disconnected
     }
 
+    /** Poznámka sa zmenila; odošle sa hneď, pri súvislom písaní najviac raz za [MIN_INTERVAL_MS]. */
     fun request() {
+        unsent = true
         if (client != null) requests.trySend(Unit)
+    }
+
+    /** Úplná synchronizácia na pokyn používateľa, bez čakania. */
+    fun syncNow() {
+        scope.launch { sync() }
     }
 
     /** Kým je aplikácia na obrazovke, zmeny z iných zariadení prichádzajú priebežne. */
     fun onForeground() {
-        foreground?.cancel()
+        stopWaiting()
         if (client == null) return
         if (jobs.getPendingJob(JOB_PERIODIC) == null) {
             schedule(JOB_PERIODIC) { setPeriodic(PERIOD_MS).setPersisted(true) }
         }
         foreground = scope.launch {
+            var compare = true
             while (isActive) {
-                val ok = sync()
+                val ok = !compare || sync()
                 val c = client ?: return@launch
                 val cursor = c.cursor
+                compare = true
                 val pause = if (!ok || cursor == null) RETRY_S else try {
-                    c.waitForChange(cursor)
+                    val change = c.waitForChange(cursor)
+                    compare = change.changed // bez zmeny netreba sťahovať zoznam
+                    change.pauseS
                 } catch (e: IOException) {
                     Log.i(TAG, "Čakanie na zmeny prerušené: ${e.message}")
                     RETRY_S
@@ -161,12 +176,23 @@ class SyncManager private constructor(private val ctx: Context) {
         }
     }
 
+    /** Odošle neodoslané zmeny hneď, bez čakania na odstup. */
+    fun sendUnsent() {
+        if (client != null && unsent) scope.launch { sync(onlyUnsent = true) }
+    }
+
     /** Pri odchode z aplikácie: dokončiť hneď, a ak nie je sieť alebo systém aplikáciu ukončí, neskôr. */
     fun onBackground() {
-        foreground?.cancel()
-        if (client == null) return
-        request()
+        stopWaiting()
+        if (client == null || !unsent) return
+        sendUnsent()
         schedule(JOB_ONCE) { setPersisted(true) }
+    }
+
+    private fun stopWaiting() {
+        foreground?.cancel()
+        val stop = client?.waitCanceller() ?: return
+        scope.launch { stop() }
     }
 
     private fun schedule(id: Int, setup: JobInfo.Builder.() -> Unit) {
@@ -177,16 +203,35 @@ class SyncManager private constructor(private val ctx: Context) {
         if (jobs.schedule(job) != JobScheduler.RESULT_SUCCESS) Log.w(TAG, "Úloha $id sa nenaplánovala")
     }
 
-    /** Jedna synchronizácia. False = nepodarila sa a má zmysel skúsiť ju neskôr. */
-    suspend fun sync(): Boolean = withContext(Dispatchers.IO) {
+    /** Úloha na pozadí: jednorazová len dokončí odoslanie, pravidelná porovná všetko. */
+    suspend fun runJob(id: Int): Boolean = sync(onlyUnsent = id == JOB_ONCE)
+
+    /**
+     * Jedna synchronizácia. S [onlyUnsent] len odošle miestne zmeny, pokiaľ možno bez zoznamu súborov.
+     * False = nepodarila sa a má zmysel skúsiť ju neskôr.
+     */
+    private suspend fun sync(onlyUnsent: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         syncLock.withLock {
             val c = client ?: return@withLock true
+            if (onlyUnsent && !unsent) return@withLock true
+            var done = false
             try {
                 val h = host
-                val r = SyncEngine(repo, c, state, h ?: DirectGate) { status = SyncStatus.Running }.run()
+                unsent = false // zmena počas synchronizácie ho znova nastaví
+                val engine = SyncEngine(repo, c, state, h ?: DirectGate) { status = SyncStatus.Running }
+                if (onlyUnsent && engine.pushEdits()) {
+                    Log.d(TAG, "Odoslané bez zoznamu")
+                    status = SyncStatus.Done(System.currentTimeMillis(), 0)
+                    done = true
+                    return@withLock true
+                }
+                Log.d(TAG, "Úplné porovnanie")
+                val r = engine.run()
+                if (r.incomplete) request()
                 if (r.localChanged) h?.onSynced()
                 if (r.problems.isNotEmpty()) Log.w(TAG, "Nečitateľné poznámky: ${r.problems}")
                 status = SyncStatus.Done(System.currentTimeMillis(), r.problems.size)
+                done = true
                 true
             } catch (e: CancellationException) {
                 status = SyncStatus.Waiting
@@ -208,6 +253,8 @@ class SyncManager private constructor(private val ctx: Context) {
                 Log.e(TAG, "Neočakávaná chyba synchronizácie", e)
                 status = SyncStatus.Failed("Synchronizácia zlyhala")
                 false
+            } finally {
+                if (!done) unsent = true
             }
         }
     }
@@ -247,7 +294,7 @@ class SyncManager private constructor(private val ctx: Context) {
         private const val JOB_ONCE = 1
         private const val JOB_PERIODIC = 2
         private const val PERIOD_MS = 60 * 60 * 1000L
-        private const val MIN_INTERVAL_MS = 10_000L
+        private const val MIN_INTERVAL_MS = 60_000L
         private const val RETRY_S = 30
 
         /** Bez app key (ostrá verzia) je synchronizácia vypnutá a v UI sa nezobrazí. */

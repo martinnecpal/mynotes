@@ -163,6 +163,14 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
         }
     }
 
+    /** Odoslať čo najskôr: pri šetrení batérie systém po odchode hneď zablokuje sieť. */
+    fun onLeaving() {
+        viewModelScope.launch(NonCancellable) {
+            saveNow()
+            sync?.sendUnsent()
+        }
+    }
+
     /** Pri odchode z aplikácie uloží hneď a potom zosynchronizuje. */
     fun onBackground() {
         viewModelScope.launch(NonCancellable) {

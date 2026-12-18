@@ -120,9 +120,23 @@ class DropboxClientTest {
         assertEquals("dbid:1", t.accountId)
     }
 
+    @Test(timeout = 5000) fun waitingCanBeInterrupted() {
+        val arrived = java.util.concurrent.CountDownLatch(1)
+        answer = { arrived.countDown(); Thread.sleep(10_000); json("{}") }
+        val result = java.util.concurrent.CompletableFuture<Result<*>>()
+        thread(isDaemon = true) { result.complete(runCatching { client.waitForChange("c") }) }
+        arrived.await()
+        client.waitCanceller()()
+        assertTrue(result.get().exceptionOrNull() is java.io.IOException)
+    }
+
     @Test fun longpollReturnsBackoff() {
         answer = { json("""{"changes":true,"backoff":7}""") }
-        assertEquals(7, client.waitForChange("c"))
+        val c = client.waitForChange("c")
+        assertTrue(c.changed)
+        assertEquals(7, c.pauseS)
+        answer = { json("""{"changes":false}""") }
+        assertFalse(client.waitForChange("c").changed)
         assertNull(requests[0].auth)
     }
 }

@@ -24,6 +24,11 @@ class MainActivity : ComponentActivity() {
         vm.onForeground()
     }
 
+    override fun onPause() {
+        super.onPause()
+        vm.onLeaving()
+    }
+
     override fun onStop() {
         super.onStop()
         vm.onBackground()

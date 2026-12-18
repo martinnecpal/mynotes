@@ -88,7 +88,7 @@ private fun ConnectedDialog(sync: SyncManager, onClose: () -> Unit) {
                 Text("Poznámky sa synchronizujú automaticky so všetkými zariadeniami pripojenými k tomuto účtu. Po odpojení ostanú v zariadení aj v Dropboxe.")
             }
         },
-        confirmButton = { TextButton(onClick = { sync.request(); onClose() }) { Text("Synchronizovať teraz") } },
+        confirmButton = { TextButton(onClick = { sync.syncNow(); onClose() }) { Text("Synchronizovať teraz") } },
         dismissButton = { TextButton(onClick = { sync.disconnect(); onClose() }) { Text("Odpojiť") } },
     )
 }
