@@ -138,18 +138,20 @@ class DropboxClientTest {
     }
 
     @Test(timeout = 5000) fun waitingCanBeInterrupted() {
-        answer = { Thread.sleep(10_000); json("{}") }
+        // Prerušiť hneď po prijatí požiadavky: klient ešte nemusí čítať odpoveď a jedno disconnect() by nestačilo.
+        val arrived = java.util.concurrent.CountDownLatch(1)
+        answer = { arrived.countDown(); Thread.sleep(10_000); json("{}") }
         val result = java.util.concurrent.CompletableFuture<Result<*>>()
-        val waiter = thread(isDaemon = true) { result.complete(runCatching { client.waitForChange("c") }) }
-        // Prijatie požiadavky serverom nestačí: disconnect() tesne pred čakaním na odpoveď Java ignoruje a pripojí sa znova.
-        while (!waiter.readsResponse()) Thread.sleep(5)
+        thread(isDaemon = true) { result.complete(runCatching { client.waitForChange("c") }) }
+        arrived.await()
         client.waitCanceller()()
         assertTrue(result.get().exceptionOrNull() is java.io.IOException)
     }
 
-    /** Vlákno už číta odpoveď zo siete. */
-    private fun Thread.readsResponse() = stackTrace.let { st ->
-        st.any { it.methodName == "getResponseCode" } && st.any { it.className.startsWith("java.net.Socket") && it.methodName == "read" }
+    @Test(timeout = 5000) fun cancellingFinishedWaitDoesNothing() {
+        answer = { json("""{"changes":false}""") }
+        client.waitForChange("c")
+        client.waitCanceller()()
     }
 
     @Test fun longpollReturnsBackoff() {
