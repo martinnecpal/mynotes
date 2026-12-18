@@ -97,6 +97,7 @@ import sk.peropoznamky.model.NoteEditor
 import sk.peropoznamky.model.NoteMeta
 import sk.peropoznamky.model.PageFormat
 import sk.peropoznamky.model.Paper
+import sk.peropoznamky.sync.SyncManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -174,6 +175,7 @@ private fun MainScreen(vm: NotesViewModel) {
                     editor = editor,
                     revision = revision,
                     canvasView = canvasView,
+                    sync = vm.sync,
                 )
                 VerticalDivider()
             }
@@ -237,6 +239,7 @@ private fun MainScreen(vm: NotesViewModel) {
                 factory = {
                     NoteCanvasView(it).also { v ->
                         canvasView = v
+                        vm.isDrawing = { v.isDrawing }
                         v.viewportListeners.add { r -> viewCenterY = r.centerY() }
                     }
                 },
@@ -246,6 +249,7 @@ private fun MainScreen(vm: NotesViewModel) {
                     v.settings = settings
                     if (revision >= 0) v.refresh()
                 },
+                onRelease = { vm.isDrawing = { false } },
             )
         }
     }
@@ -302,6 +306,7 @@ private fun NoteList(
     editor: NoteEditor?,
     revision: Int,
     canvasView: NoteCanvasView?,
+    sync: SyncManager?,
 ) {
     val fmt = remember { SimpleDateFormat("d. M. yyyy  HH:mm", Locale("sk")) }
     Column(Modifier.width(280.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -313,6 +318,7 @@ private fun NoteList(
                 Text("Nová")
             }
         }
+        sync?.let { SyncRow(it) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             items(notes, key = { it.id }) { n ->
                 val selected = n.id == selectedId

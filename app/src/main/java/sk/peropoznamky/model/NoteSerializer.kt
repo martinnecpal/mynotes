@@ -2,6 +2,7 @@ package sk.peropoznamky.model
 
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
@@ -40,6 +41,8 @@ object NoteSerializer {
         }
         d.flush()
     }
+
+    fun toBytes(note: Note): ByteArray = ByteArrayOutputStream().also { write(note, it) }.toByteArray()
 
     fun readMeta(input: InputStream): NoteMeta {
         val d = DataInputStream(BufferedInputStream(input))

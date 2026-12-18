@@ -36,6 +36,12 @@ app/src/main/java/sk/peropoznamky/
   PaperPainter.kt   kreslenie papiera a ťahov (obrazovka, náhľad aj export)
   Exporter.kt       PDF a PNG
   NotesViewModel.kt stav, otváranie/vytváranie/mazanie, odložené ukladanie (800 ms, snapshot na hlavnom vlákne)
+  sync/             synchronizácia s Dropboxom (zatiaľ iba DEBUG verzia)
+    SyncEngine.kt     porovnanie miestne / vzdialené / posledná zhoda; konflikty (čistý Kotlin, testy na JVM)
+    SyncState.kt      stav poslednej zhody (noBackupFilesDir)
+    DropboxClient.kt  Dropbox HTTP API + OAuth PKCE, bez SDK (testy proti miestnemu serveru)
+    SyncManager.kt    účet, spúšťanie (po uložení, longpoll v popredí, JobScheduler na pozadí), stav pre UI
+  ui/SyncUi.kt      riadok stavu v zozname, dialógy pripojenia
   ui/App.kt         Compose UI (zoznam, lišty, dialógy); plátno a náhľad cez AndroidView
   ui/PageDialogs.kt dialóg veľkosti strany
   ui/Icons.kt       vlastná ikona gumy
@@ -50,6 +56,18 @@ Zásady:
   y = i · (výška + 8 mm). Ťah patrí strane podľa stredu ohraničenia; zmazanie/vloženie strany posúva ťahy
   (nové objekty StrokeData) a je jeden krok späť.
 - Formát `.ppn` je u používateľa v tablete: pri zmene zvýš `VERSION` a zachovaj čítanie starších verzií.
+
+## Synchronizácia s Dropboxom
+
+- Zapnutá, len keď je `BuildConfig.DROPBOX_APP_KEY` neprázdny: DEBUG ho berie z `local.properties`
+  (`dropbox.appKey=…`), release ho má prázdny. Povolenia a `SyncJobService` sú iba v `app/src/debug/AndroidManifest.xml`.
+- Dropbox aplikácia typu *App folder*, oprávnenia `files.metadata.read`, `files.content.read`, `files.content.write`.
+  Pre DEBUG a ostrú verziu používaj dve rôzne Dropbox aplikácie, aby sa nezmiešali testovacie a skutočné poznámky.
+- Zmena má prednosť pred zmazaním; pri zmene na oboch stranách ostane miestna verzia a druhá sa uloží ako kópia.
+- Nedotknutá poznámka (`Note.untouched`) sa nenahráva, kým v Dropboxe ostáva iná; prázdny Dropbox sa berie ako stratený
+  priečinok a poznámky sa nahrajú znova.
+- Zápisy súborov poznámok idú pod `NoteRepository.lock`; synchronizácia mení súbory iba cez `LocalGate`
+  (otvorenú rozpísanú poznámku `NotesViewModel` odmietne vymeniť).
 
 ## Verzie a knižnice
 

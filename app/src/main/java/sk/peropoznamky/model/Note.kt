@@ -21,6 +21,9 @@ class Note(
     var pxPerMm: Float = 0f,
     var pageCount: Int = 1,
 ) {
+    /** Nová poznámka, do ktorej používateľ ešte nič nenapísal ani ju inak nezmenil. */
+    val untouched get() = strokes.isEmpty() && modified == created
+
     val meta get() = NoteMeta(id, title, created, modified)
 
     /** Kópia zoznamu ťahov na bezpečné uloženie v inom vlákne. */

@@ -1,0 +1,128 @@
+package sk.peropoznamky.sync
+
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import kotlin.concurrent.thread
+
+/** Klient proti miestnemu HTTP serveru s odpoveďami podľa dokumentácie Dropboxu. */
+class DropboxClientTest {
+    private class Request(val path: String, val auth: String?, val arg: String?, val body: ByteArray)
+
+    private val requests = ArrayList<Request>()
+    private var answer: (Request) -> Pair<Int, ByteArray> = { 200 to "{}".toByteArray() }
+    private var tokens = 0
+    private val server = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1")).also { srv ->
+        thread(isDaemon = true) {
+            while (!srv.isClosed) runCatching { srv.accept().use(::handle) }
+        }
+    }
+    private val url = "http://127.0.0.1:${server.localPort}"
+    private val client = DropboxClient("kluc", "obnova", DropboxClient.Hosts(url, url, url))
+
+    private fun handle(socket: Socket) {
+        val input = socket.getInputStream().buffered()
+        fun line() = buildString { while (true) { val c = input.read(); if (c < 0 || c == 10) break; if (c != 13) append(c.toChar()) } }
+        val path = line().split(" ")[1]
+        val headers = generateSequence { line().takeIf { it.isNotEmpty() } }.associate { it.substringBefore(":").lowercase() to it.substringAfter(":").trim() }
+        val body = input.readNBytes(headers["content-length"]?.toInt() ?: 0)
+        val r = Request(path, headers["authorization"], headers["dropbox-api-arg"], body)
+        val (code, data) = if (path == "/oauth2/token") token(r) else { requests.add(r); answer(r) }
+        socket.getOutputStream().apply {
+            write("HTTP/1.1 $code X\r\nContent-Length: ${data.size}\r\nConnection: close\r\n\r\n".toByteArray())
+            write(data)
+            flush()
+        }
+    }
+
+    private var tokenAnswer: Pair<Int, String>? = null
+    private fun token(r: Request): Pair<Int, ByteArray> {
+        assertTrue("client_id=kluc" in String(r.body))
+        tokens++
+        return (tokenAnswer ?: (200 to """{"access_token":"t$tokens","refresh_token":"novy","account_id":"dbid:1"}""")).let { it.first to it.second.toByteArray() }
+    }
+
+    private fun json(s: String) = 200 to s.toByteArray()
+
+    @After fun stop() = server.close()
+
+    @Test fun contentHashOfEmptyAndMultiBlock() {
+        assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", ContentHash.of(ByteArray(0)))
+        val sha = { b: ByteArray -> java.security.MessageDigest.getInstance("SHA-256").digest(b) }
+        val data = ByteArray(5 * 1024 * 1024) { it.toByte() }
+        val mb4 = 4 * 1024 * 1024
+        val expected = sha(sha(data.copyOfRange(0, mb4)) + sha(data.copyOfRange(mb4, data.size)))
+        assertEquals(expected.joinToString("") { "%02x".format(it) }, ContentHash.of(data))
+    }
+
+    @Test fun listFollowsPagesAndIgnoresOtherFiles() {
+        answer = { r ->
+            if (r.path.endsWith("/continue")) json("""{"entries":[{".tag":"file","name":"b.ppn","content_hash":"h2","rev":"r2"},{".tag":"deleted","name":"a.ppn"}],"cursor":"c2","has_more":false}""")
+            else json("""{"entries":[{".tag":"file","name":"a.ppn","content_hash":"h1","rev":"r1"},{".tag":"file","name":"b (conflicted copy).ppn","content_hash":"x","rev":"x"},{".tag":"folder","name":"priecinok"}],"cursor":"c1","has_more":true}""")
+        }
+        assertEquals(listOf("b" to "r2"), client.list().map { it.id to it.rev })
+        assertEquals("c2", client.cursor)
+        assertEquals("c1", JSONObject(String(requests[1].body)).getString("cursor"))
+    }
+
+    @Test fun uploadSendsRevisionAndReportsConflict() {
+        answer = { json("""{"name":"a.ppn","content_hash":"h","rev":"r9"}""") }
+        assertEquals("r9", client.upload("a", byteArrayOf(1, 2), "r8")?.rev)
+        val arg = JSONObject(requests[0].arg!!)
+        assertEquals("/a.ppn", arg.getString("path"))
+        assertEquals("r8", arg.getJSONObject("mode").getString("update"))
+        assertFalse(arg.getBoolean("autorename"))
+        assertArrayEquals(byteArrayOf(1, 2), requests[0].body)
+
+        answer = { 409 to """{"error_summary":"path/conflict/file/..","error":{}}""".toByteArray() }
+        assertNull(client.upload("a", byteArrayOf(1), "r8"))
+    }
+
+    @Test fun downloadChecksContent() {
+        val data = byteArrayOf(5, 6, 7)
+        answer = { 200 to data }
+        assertArrayEquals(data, client.download(RemoteFile("a", ContentHash.of(data), "r1")))
+        assertEquals("rev:r1", JSONObject(requests[0].arg!!).getString("path"))
+        val failed = runCatching { client.download(RemoteFile("a", "iny", "r1")) }
+        assertTrue(failed.isFailure)
+    }
+
+    @Test fun deleteOfChangedFileIsRefused() {
+        answer = { 409 to """{"error_summary":"path_write/conflict/file/"}""".toByteArray() }
+        assertFalse(client.delete(RemoteFile("a", "h", "r1")))
+        assertEquals("r1", JSONObject(String(requests[0].body)).getString("parent_rev"))
+    }
+
+    @Test fun expiredAccessTokenIsRefreshedOnce() {
+        answer = { r -> if (r.auth == "Bearer t1" && requests.size > 1) 401 to "expired_access_token".toByteArray() else json("""{"email":"a@b.sk"}""") }
+        client.accountEmail()
+        assertEquals("a@b.sk", client.accountEmail())
+        assertEquals(listOf("Bearer t1", "Bearer t1", "Bearer t2"), requests.map { it.auth })
+        assertEquals("null", String(requests[0].body))
+    }
+
+    @Test(expected = DropboxAuthException::class) fun revokedAccessNeedsNewLogin() {
+        tokenAnswer = 400 to """{"error":"invalid_grant"}"""
+        client.list()
+    }
+
+    @Test fun codeIsExchangedForTokens() {
+        val t = DropboxClient.exchangeCode("kluc", "kod", "overenie", DropboxClient.Hosts(url, url, url))
+        assertEquals("novy", t.refreshToken)
+        assertEquals("dbid:1", t.accountId)
+    }
+
+    @Test fun longpollReturnsBackoff() {
+        answer = { json("""{"changes":true,"backoff":7}""") }
+        assertEquals(7, client.waitForChange("c"))
+        assertNull(requests[0].auth)
+    }
+}

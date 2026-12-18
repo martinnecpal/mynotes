@@ -1,0 +1,182 @@
+package sk.peropoznamky.sync
+
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.withLock
+import sk.peropoznamky.model.Note
+import sk.peropoznamky.model.NoteRepository
+import sk.peropoznamky.model.NoteSerializer
+import java.util.UUID
+
+class RemoteFile(val id: String, val hash: String, val rev: String)
+
+/** Vzdialené úložisko poznámok. Metódy blokujú; chyba siete = IOException. */
+interface RemoteStore {
+    fun list(): List<RemoteFile>
+    fun download(file: RemoteFile): ByteArray
+    /** [rev] = revízia, ktorú nahrádzame (null = nový súbor). Vráti null, ak ju medzitým niekto zmenil. */
+    fun upload(id: String, bytes: ByteArray, rev: String?): RemoteFile?
+    /** Zmaže súbor, len ak sa odvtedy nezmenil. */
+    fun delete(file: RemoteFile): Boolean
+}
+
+/**
+ * Dohliada na zmeny súborov, ktoré robí synchronizácia. [apply] vykoná commit pod
+ * [NoteRepository.lock], alebo vráti false, ak je poznámka práve rozpísaná.
+ */
+interface LocalGate {
+    /** [note] = nový obsah, null = zmazanie. */
+    suspend fun apply(id: String, note: Note?, commit: () -> Boolean): Boolean
+}
+
+/** Keď nie je otvorené okno aplikácie, stačí zámok. */
+object DirectGate : LocalGate {
+    override suspend fun apply(id: String, note: Note?, commit: () -> Boolean) =
+        NoteRepository.lock.withLock { commit() }
+}
+
+/**
+ * Obojsmerná synchronizácia. Porovnáva miestny obsah, vzdialený obsah a stav pri poslednej zhode:
+ * - zmena na jednej strane sa prenesie na druhú,
+ * - zmena má prednosť pred zmazaním,
+ * - pri zmene na oboch stranách ostane miestna verzia a vzdialená sa uloží ako samostatná kópia.
+ */
+class SyncEngine(
+    private val repo: NoteRepository,
+    private val remote: RemoteStore,
+    private val state: SyncState,
+    private val gate: LocalGate,
+    private val onTransfer: () -> Unit = {},
+) {
+    /** [problems] = id poznámok, ktoré sa nedali prečítať; ostali nedotknuté. */
+    class Result(val localChanged: Boolean, val problems: Set<String>)
+
+    private var localChanged = false
+    private val problems = LinkedHashSet<String>()
+
+    suspend fun run(): Result {
+        localChanged = false
+        var passes = 0
+        do {
+            problems.clear()
+            val again = pass()
+        } while (again && ++passes < MAX_PASSES)
+        return Result(localChanged, problems.toSet())
+    }
+
+    /** Vráti true, ak treba porovnať znova (konflikt alebo súbežná zmena). */
+    private suspend fun pass(): Boolean {
+        val there = remote.list().associateBy { it.id }
+        // Aplikácia má vždy aspoň jednu poznámku. Prázdny Dropbox preto znamená stratený
+        // priečinok, nie úmyselné zmazanie všetkého – poznámky sa nahrajú znova.
+        if (there.isEmpty()) state.clear()
+
+        // Nedotknuté poznámky (vznikajú pri prvom spustení) sa nerozosielajú. Výnimka: keby inak
+        // ostal Dropbox prázdny, ostatné zariadenia by to považovali za stratený priečinok.
+        val skipUntouched = there.values.any { repo.contentHash(it.id) != null || state[it.id]?.hash != it.hash }
+
+        var again = false
+        val deletions = ArrayList<suspend () -> Unit>()
+        for (id in repo.ids() + there.keys + state.ids) {
+            currentCoroutineContext().ensureActive()
+            val here = repo.contentHash(id)
+            val r = there[id]
+            val base = state[id]
+            val localEdited = here != base?.hash
+            val remoteEdited = r?.hash != base?.hash
+            when {
+                here == null && r == null -> state.remove(id)
+                here == r?.hash -> state.put(id, r!!.hash, r.rev)
+                here == null && !remoteEdited -> deletions.add { onTransfer(); if (remote.delete(r!!)) state.remove(id) }
+                r == null && !localEdited -> deletions.add { deleteLocal(id, here!!) }
+                r != null && (here == null || !localEdited) -> download(r, here)
+                r == null && base == null && skipUntouched && isUntouched(id) -> Unit
+                r == null || !remoteEdited -> if (!upload(id, r?.rev)) again = true
+                else -> if (keepBoth(r)) again = true
+            }
+        }
+        // Mazanie až nakoniec, aby v Dropboxe ani na chvíľu nechýbali všetky poznámky.
+        for (d in deletions) {
+            currentCoroutineContext().ensureActive()
+            d()
+        }
+        return again
+    }
+
+    private fun isUntouched(id: String): Boolean =
+        repo.readBytes(id)?.let { parse(id, it) }?.untouched == true
+
+    private suspend fun deleteLocal(id: String, expected: String) {
+        val ok = gate.apply(id, null) {
+            if (repo.contentHash(id) == expected) { repo.delete(id); true } else false
+        }
+        if (!ok) return
+        localChanged = true
+        state.remove(id)
+    }
+
+    private suspend fun download(r: RemoteFile, expected: String?) {
+        onTransfer()
+        val bytes = remote.download(r)
+        val note = parse(r.id, bytes) ?: return
+        if (store(r.id, note, bytes, expected)) state.put(r.id, r.hash, r.rev)
+    }
+
+    /** Zapíše stiahnutú poznámku, len ak je miestny súbor stále v očakávanom stave. */
+    private suspend fun store(id: String, note: Note, bytes: ByteArray, expected: String?): Boolean {
+        val staged = repo.stage(id, bytes)
+        try {
+            val ok = gate.apply(id, note) {
+                repo.contentHash(id) == expected && staged.renameTo(repo.file(id))
+            }
+            if (ok) localChanged = true
+            return ok
+        } finally {
+            staged.delete()
+        }
+    }
+
+    /** False = v Dropboxe je medzitým iná verzia. */
+    private fun upload(id: String, rev: String?): Boolean {
+        val bytes = repo.readBytes(id) ?: return true
+        // Poškodený miestny súbor nesmie prepísať dobrú zálohu.
+        if (parse(id, bytes) == null) return true
+        onTransfer()
+        val up = remote.upload(id, bytes, rev) ?: return false
+        state.put(id, up.hash, up.rev)
+        return true
+    }
+
+    /** Vzdialenú verziu odloží ako novú poznámku; miestna sa potom nahrá ako pokračovanie. */
+    private suspend fun keepBoth(r: RemoteFile): Boolean {
+        onTransfer()
+        val other = parse(r.id, remote.download(r)) ?: return false
+        // Id závisí od obsahu: po prerušení nevznikne druhá kópia.
+        val copyId = UUID.nameUUIDFromBytes("${r.id}/${r.hash}".toByteArray()).toString()
+        if (repo.contentHash(copyId) == null) {
+            val copy = Note(
+                copyId, other.title + COPY_SUFFIX, other.created, other.modified, other.paper,
+                other.strokes, other.pageFormat, other.pxPerMm, other.pageCount,
+            )
+            if (!store(copyId, copy, NoteSerializer.toBytes(copy), null)) return false
+        }
+        state.put(r.id, r.hash, r.rev)
+        return true
+    }
+
+    private fun parse(id: String, bytes: ByteArray): Note? {
+        val note = try {
+            NoteSerializer.read(bytes.inputStream())
+        } catch (e: Exception) {
+            null // poškodený súbor alebo novšia verzia formátu
+        }
+        if (note?.id == id) return note
+        problems.add(id)
+        return null
+    }
+
+    companion object {
+        const val COPY_SUFFIX = " (kópia z iného zariadenia)"
+        private const val MAX_PASSES = 3
+    }
+}
