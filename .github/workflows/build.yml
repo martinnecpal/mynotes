@@ -7,6 +7,12 @@ name: Zostavenie APK
 on:
   push:
     branches: [main]
+    # Zmeny iba v dokumentácii a testoch nevydajú novú verziu (aplikácia by ju ponúkala ako aktualizáciu).
+    paths-ignore:
+      - "**.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - "app/src/test/**"
+      - "scripts/**"
   pull_request:
     types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
@@ -65,6 +71,7 @@ jobs:
 
       - name: Číslo verzie
         run: |
+          # Aplikácia z neho počíta versionCode vydania (AppRelease.BUILD_OFFSET); 100 nemeň.
           # Rastie s každým behom (PR aj main), takže novšie APK sa vždy nainštaluje cez staršie.
           echo "VERSION_CODE=$((100 + ${{ github.run_number }}))" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_ENV"

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.FitScreen
@@ -224,6 +225,7 @@ private fun MainScreen(vm: NotesViewModel) {
                     onPng = { pngLauncher.launch(fileName(".png")) },
                     onRename = { renameOpen = true },
                     onDelete = { deleteOpen = true },
+                    onUpdate = vm.update?.let { it::checkNow },
                     onExit = {
                         // najprv uložiť, potom zavrieť a odstrániť z nedávnych aplikácií
                         scope.launch {
@@ -262,6 +264,7 @@ private fun MainScreen(vm: NotesViewModel) {
         }
     }
 
+    vm.update?.let { UpdateDialogs(it, vm::saveBeforeUpdate) }
     if (renameOpen && editor != null) {
         var text by remember { mutableStateOf(editor.note.title) }
         AlertDialog(
@@ -382,7 +385,7 @@ private fun MiniMap(editor: NoteEditor?, revision: Int, canvasView: NoteCanvasVi
 }
 
 @Composable
-private fun MoreMenu(onPdf: () -> Unit, onPng: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onExit: () -> Unit) {
+private fun MoreMenu(onPdf: () -> Unit, onPng: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onUpdate: (() -> Unit)?, onExit: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Ďalšie") }
@@ -392,6 +395,9 @@ private fun MoreMenu(onPdf: () -> Unit, onPng: () -> Unit, onRename: () -> Unit,
             DropdownMenuItem(text = { Text("Premenovať") }, leadingIcon = { Icon(Icons.Filled.DriveFileRenameOutline, null) }, onClick = { open = false; onRename() })
             DropdownMenuItem(text = { Text("Zmazať") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = { open = false; onDelete() })
             HorizontalDivider()
+            if (onUpdate != null) {
+                DropdownMenuItem(text = { Text("Skontrolovať aktualizáciu") }, leadingIcon = { Icon(Icons.Filled.SystemUpdate, null) }, onClick = { open = false; onUpdate() })
+            }
             DropdownMenuItem(text = { Text("Zavrieť aplikáciu") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.ExitToApp, null) }, onClick = { open = false; onExit() })
         }
     }
