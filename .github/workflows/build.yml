@@ -52,6 +52,17 @@ jobs:
             echo "keyPassword=$KEYSTORE_PASSWORD"
           } > keystore.properties
 
+      - name: App key pre Dropbox
+        env:
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+        run: |
+          # Bez neho by vyšla verzia bez synchronizácie.
+          if [ -z "$DROPBOX_APP_KEY" ]; then
+            echo "::error::Chýba Secret DROPBOX_APP_KEY (Settings › Secrets and variables › Actions)."
+            exit 1
+          fi
+          echo "ORG_GRADLE_PROJECT_dropboxAppKey=$DROPBOX_APP_KEY" >> "$GITHUB_ENV"
+
       - name: Číslo verzie
         run: |
           # Rastie s každým behom (PR aj main), takže novšie APK sa vždy nainštaluje cez staršie.

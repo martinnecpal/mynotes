@@ -52,7 +52,7 @@ class SyncManager private constructor(private val ctx: Context) {
     private val repo = NoteRepository(File(ctx.filesDir, "notes"))
     private val jobs = ctx.getSystemService(JobScheduler::class.java)
 
-    @Volatile private var client: DropboxClient? = account.refreshToken?.let { DropboxClient(APP_KEY, it) }
+    @Volatile private var client: DropboxClient? = account.refreshToken?.let { DropboxClient(APP_KEY, it, BuildConfig.DROPBOX_FOLDER) }
     @Volatile var host: SyncHost? = null
     @Volatile private var foreground: Job? = null
     /** Môže byť niečo neodoslané. Po spustení to nevieme, preto true. */
@@ -88,7 +88,7 @@ class SyncManager private constructor(private val ctx: Context) {
         val verifier = account.verifier ?: return@withContext "Najprv otvor prihlásenie do Dropboxu."
         try {
             val t = DropboxClient.exchangeCode(APP_KEY, code.trim(), verifier)
-            val c = DropboxClient(APP_KEY, t.refreshToken)
+            val c = DropboxClient(APP_KEY, t.refreshToken, BuildConfig.DROPBOX_FOLDER)
             val mail = try { c.accountEmail() } catch (e: IOException) { "" }
             syncLock.withLock {
                 // Iný účet: starý stav by jeho chýbajúce poznámky považoval za zmazané.
@@ -297,7 +297,7 @@ class SyncManager private constructor(private val ctx: Context) {
         private const val MIN_INTERVAL_MS = 60_000L
         private const val RETRY_S = 30
 
-        /** Bez app key (ostrá verzia) je synchronizácia vypnutá a v UI sa nezobrazí. */
+        /** Bez app key je synchronizácia vypnutá a v UI sa nezobrazí. */
         val available get() = APP_KEY.isNotEmpty()
 
         @Volatile private var instance: SyncManager? = null

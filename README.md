@@ -26,6 +26,19 @@ Novšia verzia sa inštaluje rovnako, prepíše starú a poznámky zostanú.
 
 Poznámky sa ukladajú automaticky do tabletu (súbory `.ppn` v úložisku aplikácie).
 
+## Záloha a synchronizácia cez Dropbox
+
+1. V zozname poznámok ťukni na **Pripojiť Dropbox** a potom na **Otvoriť Dropbox**.
+2. Prihlás sa, povoľ prístup a skopíruj zobrazený kód.
+3. Vráť sa do aplikácie, vlož kód a ťukni na **Pripojiť**.
+
+To isté urob na každom zariadení s rovnakým účtom, ďalej sa poznámky synchronizujú samy. Aplikácia
+vidí v Dropboxe iba svoj priečinok.
+
+- Ak upravíš tú istú poznámku na dvoch zariadeniach naraz, ostanú obe verzie (jedna ako „kópia z iného zariadenia“).
+- Zmazanie poznámky sa prenesie na všetky zariadenia.
+- So šetričom batérie sa posledná zmena môže odoslať až pri ďalšom otvorení aplikácie.
+
 ## Vývoj
 
 Testovacia verzia **Pero Poznámky DEBUG** sa inštaluje vedľa ostrej (iné ID balíka, vlastné poznámky).
@@ -34,6 +47,7 @@ S tabletom pripojeným cez adb: `scripts/tablet.sh run` (zostaviť a spustiť), 
 
 - Kotlin, Jetpack Compose, [Jetpack Ink](https://developer.android.com/jetpack/androidx/releases/ink) 1.0
 - `./gradlew assembleRelease` – APK, `./gradlew testDebugUnitTest` – testy
+- Synchronizácia: `dropbox.appKey=…` v `local.properties`, v Actions Secret `DROPBOX_APP_KEY`; bez kľúča je vypnutá
 - Podpis: súbor `keystore.properties` (nie je v gite), inak debug kľúč
 - GitHub Actions (`.github/workflows/build.yml`) pri každom pushi do `main` spustí testy,
   zostaví APK podpísané kľúčom zo Secrets `KEYSTORE_BASE64` a `KEYSTORE_PASSWORD`
