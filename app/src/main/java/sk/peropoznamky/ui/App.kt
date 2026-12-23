@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Reorder
+import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.FitScreen
@@ -100,6 +101,7 @@ import sk.peropoznamky.ToolSettings
 import sk.peropoznamky.model.NoteEditor
 import sk.peropoznamky.model.PageFormat
 import sk.peropoznamky.model.Paper
+import sk.peropoznamky.model.Trash
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -227,6 +229,7 @@ private fun MainScreen(vm: NotesViewModel) {
                     onRename = { renameOpen = true },
                     onMove = { moveOpen = true },
                     onDelete = { deleteOpen = true },
+                    onTrash = vm::openTrash,
                     onUpdate = vm.update?.let { it::checkNow },
                     onExit = {
                         // najprv uložiť, potom zavrieť a odstrániť z nedávnych aplikácií
@@ -268,6 +271,7 @@ private fun MainScreen(vm: NotesViewModel) {
     }
 
     vm.update?.let { UpdateDialogs(it, vm::saveBeforeUpdate) }
+    vm.trash?.let { TrashDialog(vm, it) }
     vm.unreadable?.let { UnreadableDialog(vm, it) }
     vm.pdfImport?.let { PdfImportDialog(it, onDismiss = vm::cancelImport, onConfirm = vm::importPages) }
     if (renameOpen && editor != null) {
@@ -309,7 +313,7 @@ private fun MainScreen(vm: NotesViewModel) {
         AlertDialog(
             onDismissRequest = { deleteOpen = false },
             title = { Text("Zmazať poznámku?") },
-            text = { Text("„${editor.note.title}“ sa natrvalo zmaže.") },
+            text = { Text("„${editor.note.title}“ sa presunie do koša. Odtiaľ sa dá ${Trash.KEEP_DAYS} dní obnoviť.") },
             confirmButton = { TextButton(onClick = { vm.deleteCurrent(); deleteOpen = false }) { Text("Zmazať") } },
             dismissButton = { TextButton(onClick = { deleteOpen = false }) { Text("Zrušiť") } },
         )
@@ -403,7 +407,7 @@ private fun MiniMap(editor: NoteEditor?, revision: Int, canvasView: NoteCanvasVi
 }
 
 @Composable
-private fun MoreMenu(onImport: () -> Unit, onPdf: () -> Unit, onPng: () -> Unit, hasNote: Boolean, onRename: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit, onUpdate: (() -> Unit)?, onExit: () -> Unit) {
+private fun MoreMenu(onImport: () -> Unit, onPdf: () -> Unit, onPng: () -> Unit, hasNote: Boolean, onRename: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit, onTrash: () -> Unit, onUpdate: (() -> Unit)?, onExit: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Ďalšie") }
@@ -416,6 +420,7 @@ private fun MoreMenu(onImport: () -> Unit, onPdf: () -> Unit, onPng: () -> Unit,
             DropdownMenuItem(text = { Text("Presunúť do projektu") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.DriveFileMove, null) }, enabled = hasNote, onClick = { open = false; onMove() })
             DropdownMenuItem(text = { Text("Zmazať poznámku") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, enabled = hasNote, onClick = { open = false; onDelete() })
             HorizontalDivider()
+            DropdownMenuItem(text = { Text("Kôš") }, leadingIcon = { Icon(Icons.Filled.RestoreFromTrash, null) }, onClick = { open = false; onTrash() })
             if (onUpdate != null) {
                 DropdownMenuItem(text = { Text("Skontrolovať aktualizáciu") }, leadingIcon = { Icon(Icons.Filled.SystemUpdate, null) }, onClick = { open = false; onUpdate() })
             }

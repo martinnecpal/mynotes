@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import sk.peropoznamky.NotesViewModel
 import sk.peropoznamky.model.Project
+import sk.peropoznamky.model.Trash
 
 private fun label(project: String) = if (project == Project.NONE) "Bez projektu" else project
 
@@ -93,8 +94,8 @@ fun ProjectMenu(vm: NotesViewModel, modifier: Modifier = Modifier) {
             title = { Text("Zmazať projekt „${vm.project}“?") },
             text = {
                 Text(
-                    "Natrvalo sa zmaže projekt aj všetky poznámky v ňom (počet: ${vm.notes.size})" +
-                        if (vm.sync?.connected == true) ", aj v Dropboxe a na ostatných zariadeniach." else ".",
+                    "Poznámky v ňom (počet: ${vm.notes.size}) sa presunú do koša. Odtiaľ sa dajú ${Trash.KEEP_DAYS} dní obnoviť." +
+                        if (vm.sync?.connected == true) " Projekt sa zmaže aj v Dropboxe a na ostatných zariadeniach." else "",
                 )
             },
             confirmButton = { TextButton(onClick = { deleteOpen = false; vm.deleteProject() }) { Text("Zmazať") } },

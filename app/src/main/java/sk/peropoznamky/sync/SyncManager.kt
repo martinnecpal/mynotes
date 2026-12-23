@@ -50,7 +50,7 @@ class SyncManager private constructor(private val ctx: Context) {
     private val requests = Channel<Unit>(Channel.CONFLATED)
     private val account = AccountFile(File(ctx.noBackupFilesDir, "dropbox.properties"))
     private val state by lazy { SyncState(File(ctx.noBackupFilesDir, "dropbox-stav.tsv")) }
-    private val repo = NoteRepository(File(ctx.filesDir, "notes"))
+    private val repo = NoteRepository(File(ctx.filesDir, "notes"), File(ctx.noBackupFilesDir, "trash"))
     private val jobs = ctx.getSystemService(JobScheduler::class.java)
 
     @Volatile private var client: DropboxClient? = account.refreshToken?.let { DropboxClient(APP_KEY, it, BuildConfig.DROPBOX_FOLDER) }

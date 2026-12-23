@@ -163,6 +163,33 @@ class SyncEngineTest {
         assertArrayEquals(bad, remote.files.getValue("zla").first)
     }
 
+    @Test fun trashOnBothDevicesAndRestoreTravels() {
+        a.repo.moveToTrash("spolocna")
+        a.sync(); b.sync()
+        assertNull(b.title("spolocna"))
+        assertEquals(listOf("prvá"), b.repo.trash.list().map { it.meta.title })
+        b.repo.restore(b.repo.trash.list().single())
+        b.sync(); a.sync()
+        assertEquals("prvá", a.title("spolocna"))
+        assertEquals("prvá", b.title("spolocna"))
+        assertEquals(2, remote.files.size)
+    }
+
+    @Test fun restoreBeforeSyncKeepsNote() {
+        a.repo.moveToTrash("spolocna")
+        a.repo.restore(a.repo.trash.list().single())
+        a.sync(); b.sync()
+        assertEquals("prvá", b.title("spolocna"))
+    }
+
+    @Test fun movedNoteIsNotInTrash() {
+        a.repo.createProject("Práca")
+        a.repo.move("spolocna", "Práca")
+        a.sync(); b.sync()
+        assertEquals("prvá", b.title("Práca/spolocna"))
+        assertTrue(b.repo.trash.list().isEmpty())
+    }
+
     @Test fun restoreReplacesUnreadableNote() {
         b.save("spolocna", "novšia z B")
         b.sync()

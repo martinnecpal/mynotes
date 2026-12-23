@@ -7,6 +7,7 @@ import sk.peropoznamky.model.Note
 import sk.peropoznamky.model.NoteRepository
 import sk.peropoznamky.model.NoteSerializer
 import sk.peropoznamky.model.Project
+import java.io.IOException
 import java.util.UUID
 
 /** [id] = kľúč poznámky, pozri [Project]. */
@@ -202,8 +203,16 @@ class SyncEngine(
         repo.readBytes(id)?.let { parse(id, it) }?.untouched == true
 
     private suspend fun deleteLocal(id: String, expected: String) {
+        // Presun do iného projektu je v Dropboxe zmazanie a nová poznámka; do koša nepatrí.
+        val moved = repo.ids().any { it != id && Project.idOfKey(it) == Project.idOfKey(id) }
         val ok = gate.apply(id, null) {
-            if (repo.contentHash(id) == expected) { repo.delete(id); true } else false
+            try {
+                if (repo.contentHash(id) != expected) return@apply false
+                if (moved) repo.delete(id) else repo.moveToTrash(id)
+                true
+            } catch (e: IOException) {
+                false // nedá sa presunúť do koša, skúsi sa nabudúce
+            }
         }
         if (!ok) {
             postponed = true

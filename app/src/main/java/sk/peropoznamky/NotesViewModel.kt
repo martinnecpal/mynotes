@@ -2,6 +2,7 @@ package sk.peropoznamky
 
 import android.app.Application
 import android.net.Uri
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +23,7 @@ import sk.peropoznamky.model.NoteRepository
 import sk.peropoznamky.model.PageFormat
 import sk.peropoznamky.model.Paper
 import sk.peropoznamky.model.Project
+import sk.peropoznamky.model.TrashedNote
 import sk.peropoznamky.sync.SyncHost
 import sk.peropoznamky.sync.SyncManager
 import sk.peropoznamky.update.UpdateManager
@@ -32,7 +34,8 @@ import java.util.Date
 import java.util.Locale
 
 class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
-    private val repo = NoteRepository(File(app.filesDir, "notes"))
+    // Kôš je mimo zálohy Androidu: tá má hranicu 25 MB a zmazané PDF by z nej vytlačili poznámky.
+    private val repo = NoteRepository(File(app.filesDir, "notes"), File(app.noBackupFilesDir, "trash"))
     private val saveLock = NoteRepository.lock
     private var saveJob: Job? = null
     private var dirty = false
@@ -74,6 +77,10 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
 
     class Unreadable(val key: String, val reason: String)
 
+    /** Obsah otvoreného koša; null = kôš je zatvorený. */
+    var trash by mutableStateOf<List<TrashedNote>?>(null)
+        private set
+
     /** Synchronizácia s Dropboxom; null, ak v tejto verzii nie je zapnutá. */
     val sync: SyncManager? = if (SyncManager.available) SyncManager.get(app) else null
     /** Aktualizácie z GitHubu; null v DEBUG verzii. */
@@ -86,6 +93,11 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
         viewModelScope.launch {
             refreshList()
             openFirst()
+            try {
+                saveLock.withLock { withContext(Dispatchers.IO) { repo.trash.purge(System.currentTimeMillis()) } }
+            } catch (e: IOException) {
+                Log.w("Kos", "Staré poznámky v koši sa nepodarilo zmazať", e)
+            }
         }
     }
 
@@ -126,11 +138,12 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
         }
     }
 
-    /** Zmaže otvorený projekt aj so všetkými poznámkami v ňom. */
+    /** Zmaže otvorený projekt, jeho poznámky presunie do koša. */
     fun deleteProject() {
         val name = project
         if (name == Project.NONE) return
         viewModelScope.launch {
+            saveNow() // do koša ide aj posledný ťah
             saveJob?.cancel()
             saveLock.withLock {
                 dirty = false
@@ -286,16 +299,61 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
     }
 
     fun deleteCurrent() {
-        val key = editor?.note?.key ?: return
+        val note = editor?.note ?: return
         viewModelScope.launch {
+            saveNow() // do koša ide aj posledný ťah
             saveJob?.cancel()
             saveLock.withLock {
+                try {
+                    withContext(Dispatchers.IO) { if (note.untouched) repo.delete(note.key) else repo.moveToTrash(note.key) }
+                } catch (e: IOException) {
+                    error = "Zmazanie zlyhalo: ${e.message}"
+                    return@launch
+                }
                 dirty = false
-                withContext(Dispatchers.IO) { repo.delete(key) }
                 show(null)
             }
             openFirst()
             sync?.request()
+        }
+    }
+
+    fun openTrash() {
+        viewModelScope.launch { loadTrash() }
+    }
+
+    fun closeTrash() { trash = null }
+
+    private suspend fun loadTrash() {
+        trash = saveLock.withLock { withContext(Dispatchers.IO) { repo.trash.list() } }
+    }
+
+    /** Vráti poznámku z koša a otvorí ju. */
+    fun restoreFromTrash(n: TrashedNote) {
+        viewModelScope.launch {
+            if (!closeCurrent()) return@launch
+            try {
+                val key = saveLock.withLock { withContext(Dispatchers.IO) { repo.restore(n) } }
+                trash = null
+                switchTo(Project.ofKey(key))
+                refreshList()
+                open(key)
+                sync?.request()
+            } catch (e: IOException) {
+                error = "Obnova zlyhala: ${e.message}"
+                openFirst()
+            }
+        }
+    }
+
+    fun deleteFromTrash(notes: List<TrashedNote>) {
+        viewModelScope.launch {
+            try {
+                saveLock.withLock { withContext(Dispatchers.IO) { notes.forEach(repo.trash::delete) } }
+            } catch (e: IOException) {
+                error = "Zmazanie zlyhalo: ${e.message}"
+            }
+            loadTrash()
         }
     }
 

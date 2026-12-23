@@ -8,7 +8,9 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /** Poznámky ako súbory <id>.ppn; poznámky projektu sú v podpriečinku s jeho názvom. [Project.key] = cesta bez prípony. */
-class NoteRepository(private val dir: File) {
+class NoteRepository(private val dir: File, trashDir: File = File(dir.parentFile, "trash")) {
+    val trash = Trash(trashDir)
+
     init { dir.mkdirs() }
 
     private class Hashed(val modified: Long, val length: Long, val hash: String)
@@ -33,9 +35,10 @@ class NoteRepository(private val dir: File) {
         if (!d.isDirectory && !d.mkdirs()) throw IOException("Projekt sa nepodarilo vytvoriť")
     }
 
-    /** Zmaže projekt aj so všetkými poznámkami. */
-    fun deleteProject(name: String) {
+    /** Zmaže projekt, jeho poznámky presunie do koša. */
+    fun deleteProject(name: String, now: Long = System.currentTimeMillis()) {
         require(Project.isValid(name))
+        namesIn(name).mapNotNull(::idOf).forEach { moveToTrash(Project.key(name, it), now) }
         if (!File(dir, name).deleteRecursively()) throw IOException("Projekt sa nepodarilo celý zmazať")
     }
 
@@ -54,20 +57,7 @@ class NoteRepository(private val dir: File) {
     }
 
     /** Všetky poznámky od najnovšej, aj nečitateľné, aby nevyzerali ako stratené. */
-    fun list(): List<NoteMeta> = ids().mapNotNull(::meta).sortedByDescending { it.modified }
-
-    private fun meta(key: String): NoteMeta? {
-        val f = file(key)
-        val id = Project.idOfKey(key)
-        val m = try {
-            f.inputStream().use(NoteSerializer::readMeta).takeIf { it.id == id }
-        } catch (e: IOException) {
-            if (!f.exists()) return null // medzitým zmazaná
-            null
-        }
-        return m?.copy(project = Project.ofKey(key))
-            ?: NoteMeta(id, UNREADABLE_TITLE, 0, f.lastModified(), Project.ofKey(key), unreadable = true)
-    }
+    fun list(): List<NoteMeta> = ids().mapNotNull { metaOf(file(it), it) }.sortedByDescending { it.modified }
 
     /** Kľúče všetkých súborov vrátane nečitateľných. */
     fun ids(): Set<String> {
@@ -123,8 +113,25 @@ class NoteRepository(private val dir: File) {
         }
     }
 
+    /** Zmaže natrvalo, bez koša. */
     fun delete(id: String) {
         file(id).delete()
+    }
+
+    fun moveToTrash(key: String, now: Long = System.currentTimeMillis()) {
+        val f = file(key)
+        if (f.exists()) trash.put(f, key, now)
+    }
+
+    /** Vráti poznámku z koša do jej projektu (aj zmazaného) a vráti jej kľúč. */
+    fun restore(n: TrashedNote): String {
+        if (ids().any { Project.idOfKey(it) == n.meta.id }) throw IOException("poznámka v zozname už je")
+        // Dropbox nerozlišuje veľkosť písmen, „Praca“ a „praca“ nesmú byť dva projekty.
+        val project = projects().firstOrNull { it.equals(n.meta.project, ignoreCase = true) } ?: n.meta.project
+        if (project != Project.NONE) createProject(project)
+        val key = Project.key(project, n.meta.id)
+        if (!n.file.renameTo(file(key))) throw IOException("súbor sa nedá presunúť")
+        return key
     }
 
     fun create(
@@ -154,6 +161,19 @@ class NoteRepository(private val dir: File) {
 
         /** Zápisy z editora a zo synchronizácie sa nesmú prekrývať. */
         val lock = Mutex()
+
+        /** Údaje poznámky [key] uloženej v [f]; null, ak súbor neexistuje. */
+        internal fun metaOf(f: File, key: String): NoteMeta? {
+            val id = Project.idOfKey(key)
+            val m = try {
+                f.inputStream().use(NoteSerializer::readMeta).takeIf { it.id == id }
+            } catch (e: IOException) {
+                if (!f.exists()) return null // medzitým zmazaná
+                null
+            }
+            return m?.copy(project = Project.ofKey(key))
+                ?: NoteMeta(id, UNREADABLE_TITLE, 0, f.lastModified(), Project.ofKey(key), unreadable = true)
+        }
 
         /** Id poznámky z názvu súboru, alebo null, ak to nie je poznámka. */
         fun idOf(fileName: String): String? = NAME.matchEntire(fileName)?.groupValues?.get(1)
