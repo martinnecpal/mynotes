@@ -1,5 +1,7 @@
 package sk.peropoznamky.model
 
+import kotlin.math.abs
+
 /**
  * Veľkosť strany v milimetroch. Šírka alebo výška 0 = nekonečné plátno bez strán
  * (tak sa správajú poznámky zo starších verzií).
@@ -27,6 +29,19 @@ data class PageFormat(val widthMm: Float, val heightMm: Float) {
 
         const val MIN_MM = 50f
         const val MAX_MM = 2000f
+
+        private const val MM_PER_PT = 25.4f / 72f
+        private const val SNAP_MM = 1.5f
+
+        /** Veľkosť strany PDF v bodoch; rozmery blízke predvoľbe (zaokrúhlené v PDF) sa na ňu zarovnajú. */
+        fun ofPoints(w: Float, h: Float): PageFormat {
+            val f = PageFormat((w * MM_PER_PT).coerceIn(MIN_MM, MAX_MM), (h * MM_PER_PT).coerceIn(MIN_MM, MAX_MM))
+            val p = f.portrait()
+            val preset = PRESETS.map { it.second }.firstOrNull {
+                abs(it.widthMm - p.widthMm) < SNAP_MM && abs(it.heightMm - p.heightMm) < SNAP_MM
+            }
+            return preset?.withLandscape(f.landscape) ?: f
+        }
 
         /** Medzera medzi stranami na plátne. */
         const val GAP_MM = 8f

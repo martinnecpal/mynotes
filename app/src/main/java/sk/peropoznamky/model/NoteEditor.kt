@@ -21,6 +21,8 @@ class NoteEditor(
             val countAfter: Int,
             val removed: List<Pair<Int, StrokeData>>,
             val moved: List<Pair<StrokeData, StrokeData>>,
+            val pdfBefore: List<Int>,
+            val pdfAfter: List<Int>,
         ) : Action
     }
 
@@ -76,6 +78,7 @@ class NoteEditor(
                 replace(a.moved.map { it.second to it.first })
                 restore(a.removed)
                 note.pageCount = a.countBefore
+                note.pdfPages = a.pdfBefore
             }
         }
         redoStack.addLast(a)
@@ -92,6 +95,7 @@ class NoteEditor(
                 for ((_, s) in a.removed) note.strokes.remove(s)
                 replace(a.moved)
                 note.pageCount = a.countAfter
+                note.pdfPages = a.pdfAfter
             }
         }
         undoStack.addLast(a)
@@ -107,9 +111,10 @@ class NoteEditor(
     /**
      * Zmení veľkosť strany. [devicePxPerMm] sa použije, ak poznámka ešte nemá vlastný prevod.
      * Počet strán sa zväčší tak, aby sa zmestil existujúci obsah.
+     * Poznámka s PDF veľkosť nemení – poznámky by sa posunuli mimo textu, ku ktorému patria.
      */
     fun setPageFormat(f: PageFormat, devicePxPerMm: Float) {
-        if (note.pageFormat == f) return
+        if (note.pageFormat == f || note.pdf != null) return
         endErase()
         note.pageFormat = f
         if (note.pxPerMm <= 0f) note.pxPerMm = devicePxPerMm
@@ -127,7 +132,9 @@ class NoteEditor(
         for (s in note.strokes) if (note.pageOf(s) >= i) moved.add(s to s.translated(0f, step))
         replace(moved)
         note.pageCount++
-        push(Action.Pages(note.pageCount - 1, note.pageCount, emptyList(), moved))
+        val pdfBefore = note.pdfPages
+        if (note.pdf != null) note.pdfPages = pdfBefore.toMutableList().apply { add(i, Note.NO_PDF_PAGE) }
+        push(Action.Pages(note.pageCount - 1, note.pageCount, emptyList(), moved, pdfBefore, note.pdfPages))
     }
 
     /** Zmaže stranu [index] aj s ťahmi na nej; ďalšie strany sa posunú vyššie. Poslednú stranu nezmaže. */
@@ -149,11 +156,13 @@ class NoteEditor(
         for (s in note.strokes) if (note.pageOf(s) > index) moved.add(s to s.translated(0f, -step))
         replace(moved)
         note.pageCount--
-        push(Action.Pages(note.pageCount + 1, note.pageCount, removed, moved))
+        val pdfBefore = note.pdfPages
+        if (note.pdf != null) note.pdfPages = pdfBefore.filterIndexed { k, _ -> k != index }
+        push(Action.Pages(note.pageCount + 1, note.pageCount, removed, moved, pdfBefore, note.pdfPages))
     }
 
-    /** Či je na strane nejaký ťah. */
-    fun pageHasContent(index: Int) = note.strokes.any { note.pageOf(it) == index }
+    /** Či je na strane nejaký ťah alebo strana PDF. */
+    fun pageHasContent(index: Int) = note.pdfPageOf(index) != Note.NO_PDF_PAGE || note.strokes.any { note.pageOf(it) == index }
 
     private fun restore(items: List<Pair<Int, StrokeData>>) {
         for ((idx, s) in items.asReversed()) note.strokes.add(idx.coerceAtMost(note.strokes.size), s)

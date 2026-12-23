@@ -12,13 +12,18 @@ import java.io.OutputStream
 /** Vlastný binárny formát poznámky (.ppn). */
 object NoteSerializer {
     const val MAGIC = 0x50504E31 // "PPN1"
-    const val VERSION = 2
+    const val VERSION = 3
+    private const val VERSION_WITHOUT_PDF = 2
     // Verzia 2: za typom papiera nasleduje veľkosť strany (mm), px na mm a počet strán.
+    // Verzia 3: za počtom strán nasleduje strana PDF pre každú stranu poznámky, dĺžka PDF a samotné PDF.
+    // Zapisuje sa iba pri poznámke s PDF, aby ostatné vedeli otvoriť aj zariadenia so staršou aplikáciou.
 
     fun write(note: Note, out: OutputStream) {
         val d = DataOutputStream(BufferedOutputStream(out))
+        // PDF, z ktorého už nie je použitá žiadna strana, sa neukladá.
+        val pdf = note.pdf?.takeIf { (0 until note.pageCount).any { note.pdfPageOf(it) != Note.NO_PDF_PAGE } }
         d.writeInt(MAGIC)
-        d.writeInt(VERSION)
+        d.writeInt(if (pdf != null) VERSION else VERSION_WITHOUT_PDF)
         d.writeUTF(note.id)
         d.writeUTF(note.title)
         d.writeLong(note.created)
@@ -28,6 +33,11 @@ object NoteSerializer {
         d.writeFloat(note.pageFormat.heightMm)
         d.writeFloat(note.pxPerMm)
         d.writeInt(note.pageCount)
+        if (pdf != null) {
+            for (i in 0 until note.pageCount) d.writeInt(note.pdfPageOf(i))
+            d.writeInt(pdf.bytes.size)
+            d.write(pdf.bytes)
+        }
         d.writeInt(note.strokes.size)
         for (s in note.strokes) {
             d.writeInt(s.kind.code)
@@ -66,6 +76,14 @@ object NoteSerializer {
             pxPerMm = d.readFloat()
             pageCount = d.readInt().coerceAtLeast(1)
         }
+        var pdf: NotePdf? = null
+        var pdfPages = emptyList<Int>()
+        if (version >= 3) {
+            pdfPages = ArrayList<Int>().apply { repeat(pageCount) { add(d.readInt()) } }
+            val length = d.readInt()
+            if (length !in 1..NotePdf.MAX_BYTES) throw IOException("Poškodený súbor")
+            pdf = NotePdf(ByteArray(length).also { d.readFully(it) })
+        }
         val count = d.readInt()
         if (count < 0) throw IOException("Poškodený súbor")
         val strokes = ArrayList<StrokeData>(count)
@@ -81,7 +99,7 @@ object NoteSerializer {
             val pts = FloatArray(n) { d.readFloat() }
             strokes.add(StrokeData(kind, color, size, toolType, unit, seed, pts))
         }
-        return Note(id, title, created, modified, paper, strokes, format, pxPerMm, pageCount)
+        return Note(id, title, created, modified, paper, strokes, format, pxPerMm, pageCount, pdf, pdfPages)
     }
 
     /** Vráti verziu súboru. */

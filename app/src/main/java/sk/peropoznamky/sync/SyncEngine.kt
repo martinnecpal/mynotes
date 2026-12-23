@@ -189,6 +189,7 @@ class SyncEngine(
             val copy = Note(
                 copyId, other.title + COPY_SUFFIX, other.created, other.modified, other.paper,
                 other.strokes, other.pageFormat, other.pxPerMm, other.pageCount,
+                other.pdf, other.pdfPages,
             )
             if (!store(copyId, copy, NoteSerializer.toBytes(copy), null)) return false
         }

@@ -43,9 +43,10 @@ data class ToolSettings(
  * Tlačidlo na pere alebo gumový koniec pera = guma.
  */
 @SuppressLint("ViewConstructor")
-class NoteCanvasView(context: Context) : FrameLayout(context) {
+class NoteCanvasView(context: Context) : FrameLayout(context), PdfViewer {
     private val density = resources.displayMetrics.density
     private val painter = PaperPainter(density)
+    private val pdfBackground = PdfScreenBackground(this)
 
     /** Svet -> obrazovka. */
     private val viewMatrix = Matrix()
@@ -102,7 +103,8 @@ class NoteCanvasView(context: Context) : FrameLayout(context) {
             visible.set(0f, 0f, width.toFloat(), height.toFloat())
             viewMatrix.invert(inverse)
             inverse.mapRect(visible)
-            painter.draw(canvas, note, viewMatrix, visible)
+            painter.draw(canvas, note, viewMatrix, visible, background = pdfBackground)
+            pdfBackground.sharpen(note, viewMatrix, visible, width, height)
             drawEraserCursor(canvas)
             if (visible != lastViewport) {
                 lastViewport.set(visible)
@@ -162,6 +164,8 @@ class NoteCanvasView(context: Context) : FrameLayout(context) {
 
     /** Volá sa pri každej zmene modelu (späť, znova, iný papier...). */
     fun refresh() = layer.invalidate()
+
+    override fun onPdfReady() = layer.invalidate()
 
     private fun drawEraserCursor(c: Canvas) {
         if (eraserCursorX.isNaN()) return

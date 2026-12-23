@@ -19,9 +19,10 @@ import kotlin.math.min
  * Ťuknutím alebo ťahaním sa plátno presunie na dané miesto.
  */
 @SuppressLint("ViewConstructor")
-class MiniMapView(context: Context) : View(context) {
+class MiniMapView(context: Context) : View(context), PdfViewer {
     private val density = resources.displayMetrics.density
     private val painter = PaperPainter(density)
+    private val pdfBackground = PdfThumbBackground(this)
 
     /** Kam posunúť plátno (svetové súradnice stredu). */
     var onNavigate: ((Float, Float) -> Unit)? = null
@@ -59,6 +60,17 @@ class MiniMapView(context: Context) : View(context) {
             cacheValid = false
             invalidate()
         }
+    }
+
+    private val redraw = Runnable {
+        cacheValid = false
+        invalidate()
+    }
+
+    /** Miniatúry strán prichádzajú po jednej; prekreslí sa naraz. */
+    override fun onPdfReady() {
+        removeCallbacks(redraw)
+        postDelayed(redraw, 100)
     }
 
     fun setViewport(r: RectF) {
@@ -100,7 +112,7 @@ class MiniMapView(context: Context) : View(context) {
         if (!cacheValid) {
             computeArea()
             val bc = Canvas(bmp)
-            if (n != null) painter.draw(bc, n, worldToMap, area, withPaper = false) else bc.drawColor(Color.WHITE)
+            if (n != null) painter.draw(bc, n, worldToMap, area, withPaper = false, background = pdfBackground) else bc.drawColor(Color.WHITE)
             cacheValid = true
         }
         c.drawBitmap(bmp, 0f, 0f, null)

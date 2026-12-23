@@ -20,14 +20,18 @@ class Note(
     var pageFormat: PageFormat = PageFormat.INFINITE,
     var pxPerMm: Float = 0f,
     var pageCount: Int = 1,
+    /** Importované PDF; jeho strany sú pozadím strán poznámky podľa [pdfPages]. */
+    val pdf: NotePdf? = null,
+    /** Pre každú stranu poznámky index strany v [pdf], alebo [NO_PDF_PAGE]. Bez PDF prázdne. */
+    var pdfPages: List<Int> = emptyList(),
 ) {
     /** Nová poznámka, do ktorej používateľ ešte nič nenapísal ani ju inak nezmenil. */
-    val untouched get() = strokes.isEmpty() && modified == created
+    val untouched get() = strokes.isEmpty() && modified == created && pdf == null
 
     val meta get() = NoteMeta(id, title, created, modified)
 
     /** Kópia zoznamu ťahov na bezpečné uloženie v inom vlákne. */
-    fun snapshot() = Note(id, title, created, modified, paper, strokes.toMutableList(), pageFormat, pxPerMm, pageCount)
+    fun snapshot() = Note(id, title, created, modified, paper, strokes.toMutableList(), pageFormat, pxPerMm, pageCount, pdf, pdfPages)
 
     fun contentBounds(): Box? = strokes.map { it.bounds }.reduceOrNull { a, b -> a.union(b) }
 
@@ -41,6 +45,18 @@ class Note(
     fun pageBox(i: Int): Box {
         val top = i * pageStep
         return Box(0f, top, pageWidth, top + pageHeight)
+    }
+
+    /** Strana PDF na pozadí strany [i], alebo [NO_PDF_PAGE]. */
+    fun pdfPageOf(i: Int): Int = if (pdf == null) NO_PDF_PAGE else pdfPages.getOrElse(i) { NO_PDF_PAGE }
+
+    /** Kam na strane [i] patrí strana PDF s pomerom strán [w] : [h] – čo najväčšia, v strede. */
+    fun pdfBox(i: Int, w: Float, h: Float): Box {
+        val p = pageBox(i)
+        val k = minOf(p.width / w, p.height / h)
+        val x = p.minX + (p.width - w * k) / 2
+        val y = p.minY + (p.height - h * k) / 2
+        return Box(x, y, x + w * k, y + h * k)
     }
 
     /** Všetky strany spolu, alebo null pre nekonečné plátno. */
@@ -60,5 +76,9 @@ class Note(
         if (!paged) return 1
         val b = contentBounds() ?: return 1
         return maxOf(1, ceil(b.maxY / pageStep).toInt())
+    }
+
+    companion object {
+        const val NO_PDF_PAGE = -1
     }
 }

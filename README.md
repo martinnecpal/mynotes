@@ -25,6 +25,7 @@ Staršia verzia sa aktualizuje rovnako ako pri prvej inštalácii.
 | Nájsť, čo je napísané | ikona „celý obsah“ hore, alebo náhľad dole v ľavom paneli (ťukni / ťahaj) |
 | Pôvodná veľkosť | tlačidlo „100 %“ |
 | Kresliť prstom | ikona ruky na lište |
+| Písať do PDF | menu ⋮ › Importovať PDF, vyber strany (najviac 32 MB); vznikne nová poznámka |
 | Export | menu ⋮ › PDF alebo PNG |
 
 Poznámky sa ukladajú automaticky do tabletu (súbory `.ppn` v úložisku aplikácie).

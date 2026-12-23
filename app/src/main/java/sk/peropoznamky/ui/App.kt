@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -152,8 +153,8 @@ private fun MainScreen(vm: NotesViewModel) {
             val ok = try {
                 withContext(Dispatchers.IO) {
                     ctx.contentResolver.openOutputStream(uri)?.use { out ->
-                        if (pdf) Exporter.writePdf(note, out, metrics.density, metrics.densityDpi)
-                        else Exporter.writePng(note, out, metrics.density)
+                        if (pdf) Exporter.writePdf(note, out, metrics.density, metrics.densityDpi, ctx.cacheDir)
+                        else Exporter.writePng(note, out, metrics.density, ctx.cacheDir)
                     } ?: false
                 }
             } catch (e: Exception) {
@@ -164,6 +165,7 @@ private fun MainScreen(vm: NotesViewModel) {
     }
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { export(it, true) }
     val pngLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { export(it, false) }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::openPdf) }
     fun fileName(ext: String) = (editor?.note?.title ?: "poznamka").replace(Regex("[\\\\/:*?\"<>|]"), "_") + ext
 
     Row(Modifier.fillMaxSize().systemBarsPadding()) {
@@ -221,6 +223,7 @@ private fun MainScreen(vm: NotesViewModel) {
                 IconButton(onClick = { canvasView?.fitToContent() }) { Icon(Icons.Filled.FitScreen, "Zobraziť celý obsah") }
                 TextButton(onClick = { canvasView?.resetZoom() }) { Text("100 %") }
                 MoreMenu(
+                    onImport = { importLauncher.launch(arrayOf("application/pdf")) },
                     onPdf = { pdfLauncher.launch(fileName(".pdf")) },
                     onPng = { pngLauncher.launch(fileName(".png")) },
                     onRename = { renameOpen = true },
@@ -243,6 +246,7 @@ private fun MainScreen(vm: NotesViewModel) {
                 onPaper = { editor?.setPaper(it) },
                 pageFormat = editor?.note?.pageFormat ?: PageFormat.INFINITE,
                 onPageFormat = { pageDialogOpen = true },
+                pageFormatEnabled = editor?.note?.pdf == null,
             )
             HorizontalDivider()
             AndroidView(
@@ -265,6 +269,7 @@ private fun MainScreen(vm: NotesViewModel) {
     }
 
     vm.update?.let { UpdateDialogs(it, vm::saveBeforeUpdate) }
+    vm.pdfImport?.let { PdfImportDialog(it, onDismiss = vm::cancelImport, onConfirm = vm::importPages) }
     if (renameOpen && editor != null) {
         var text by remember { mutableStateOf(editor.note.title) }
         AlertDialog(
@@ -385,11 +390,13 @@ private fun MiniMap(editor: NoteEditor?, revision: Int, canvasView: NoteCanvasVi
 }
 
 @Composable
-private fun MoreMenu(onPdf: () -> Unit, onPng: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onUpdate: (() -> Unit)?, onExit: () -> Unit) {
+private fun MoreMenu(onImport: () -> Unit, onPdf: () -> Unit, onPng: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onUpdate: (() -> Unit)?, onExit: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Ďalšie") }
         DropdownMenu(open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Importovať PDF") }, leadingIcon = { Icon(Icons.Filled.FileOpen, null) }, onClick = { open = false; onImport() })
+            HorizontalDivider()
             DropdownMenuItem(text = { Text("Exportovať do PDF") }, leadingIcon = { Icon(Icons.Filled.PictureAsPdf, null) }, onClick = { open = false; onPdf() })
             DropdownMenuItem(text = { Text("Exportovať ako obrázok (PNG)") }, leadingIcon = { Icon(Icons.Filled.Image, null) }, onClick = { open = false; onPng() })
             DropdownMenuItem(text = { Text("Premenovať") }, leadingIcon = { Icon(Icons.Filled.DriveFileRenameOutline, null) }, onClick = { open = false; onRename() })
@@ -411,6 +418,7 @@ private fun ToolBar(
     onPaper: (Paper) -> Unit,
     pageFormat: PageFormat,
     onPageFormat: () -> Unit,
+    pageFormatEnabled: Boolean,
 ) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
@@ -442,7 +450,7 @@ private fun ToolBar(
         ToolButton(Icons.Filled.CropSquare, "Čistý papier", paper == Paper.BLANK) { onPaper(Paper.BLANK) }
         ToolButton(Icons.Filled.Reorder, "Linajky", paper == Paper.LINES) { onPaper(Paper.LINES) }
         ToolButton(Icons.Filled.GridOn, "Štvorčeky", paper == Paper.GRID) { onPaper(Paper.GRID) }
-        TextButton(onClick = onPageFormat) {
+        TextButton(onClick = onPageFormat, enabled = pageFormatEnabled) {
             Icon(Icons.Filled.Description, "Veľkosť strany", Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
             Text(pageFormat.label())

@@ -5,7 +5,7 @@ Cieľové zariadenie: **Samsung Galaxy Tab S11 Ultra** (Android 16, 14,6", S Pen
 Používa sa aj na telefóne s perom (pozri úskalia Ink).
 Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit správy píš po slovensky.
 
-## Stav a funkcie (verzia 0.5)
+## Stav a funkcie (verzia 0.6)
 
 - Zoznam poznámok vľavo (skrývateľný ☰), dole náhľad celej poznámky (minimapa) s obdĺžnikom
   viditeľnej časti; ťuknutie/ťahanie v náhľade presunie plátno.
@@ -17,6 +17,7 @@ Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit spr
 - Veľkosť strany (A5, A4, A3, Letter, vlastná v mm, na výšku/šírku) alebo „Bez strán“ (nekonečné plátno,
   tak sa otvárajú poznámky zo starších verzií). Strany sú pod sebou; ponuka „Strana x / n“ pridá, vloží, zmaže stranu.
   Naposledy zvolená veľkosť je predvolená pre nové poznámky.
+- Import PDF (ponuka ⋮) s výberom strán: vznikne nová poznámka so stranami PDF na pozadí (podrobnosti nižšie).
 - Automatické ukladanie, export do PDF (pri stranách 1 strana = 1 strana PDF v zvolenej veľkosti; bez strán skutočná
   veľkosť delená na A4) a PNG.
 - Synchronizácia medzi zariadeniami cez Dropbox (podrobnosti nižšie).
@@ -32,13 +33,18 @@ app/src/main/java/sk/peropoznamky/
     Note.kt           Note, NoteMeta, snapshot(), geometria strán (pageBox, pageAt, pageOf)
     Page.kt           PageFormat (mm, predvoľby, INFINITE)
     NoteEditor.kt     všetky zmeny poznámky + späť/znova (Add / Remove s indexmi)
-    NoteSerializer.kt binárny formát .ppn (MAGIC "PPN1", VERSION 2; v1 = bez strán)
+    NoteSerializer.kt binárny formát .ppn (MAGIC "PPN1", VERSION 3; v1 = bez strán, v3 = s PDF)
+    NotePdf.kt        importované PDF v poznámke
+    PageRanges.kt     výber strán „1-3, 5“
     NoteRepository.kt súbory filesDir/notes/<uuid>.ppn, atomický zápis cez .tmp + rename
   InkBridge.kt      StrokeData <-> androidx.ink Stroke (medzipamäť v StrokeData.renderCache)
   NoteCanvasView.kt plátno: spodná vrstva (papier + hotové ťahy) + InProgressStrokesView; dotyky, zoom, guma
   MiniMapView.kt    náhľad poznámky (bitmapová medzipamäť, obnovuje sa pri zmene revision)
   PaperPainter.kt   kreslenie papiera a ťahov (obrazovka, náhľad aj export)
   Exporter.kt       PDF a PNG
+  PdfDoc.kt         otvorené PDF (PdfRenderer pod zámkom)
+  PdfBackground.kt  strany PDF na pozadí: PdfSource (kreslenie vo vedľajšom vlákne), plátno, náhľad, export
+  PdfImport.kt      načítanie PDF vybratého na import
   NotesViewModel.kt stav, otváranie/vytváranie/mazanie, odložené ukladanie (800 ms, snapshot na hlavnom vlákne)
   sync/             synchronizácia s Dropboxom
     SyncEngine.kt     porovnanie miestne / vzdialené / posledná zhoda; konflikty (čistý Kotlin, testy na JVM)
@@ -55,6 +61,7 @@ app/src/main/java/sk/peropoznamky/
   ui/SyncUi.kt      riadok stavu v zozname, dialógy pripojenia
   ui/App.kt         Compose UI (zoznam, lišty, dialógy); plátno a náhľad cez AndroidView
   ui/PageDialogs.kt dialóg veľkosti strany
+  ui/PdfImportDialog.kt výber strán pri importe
   ui/Icons.kt       vlastná ikona gumy
 app/src/test/...    JVM unit testy modelu
 ```
@@ -67,6 +74,15 @@ Zásady:
   y = i · (výška + 8 mm). Ťah patrí strane podľa stredu ohraničenia; zmazanie/vloženie strany posúva ťahy
   (nové objekty StrokeData) a je jeden krok späť.
 - Formát `.ppn` je u používateľa v tablete: pri zmene zvýš `VERSION` a zachovaj čítanie starších verzií.
+
+## Import PDF
+
+- Celé pôvodné PDF (aj nevybraté strany, najviac 32 MB) je uložené v `.ppn`; `Note.pdfPages` hovorí, ktorá strana PDF
+  patrí ku ktorej strane poznámky. Pri každej zmene sa preto nahráva celý súbor.
+- Verzia 3 formátu sa zapisuje iba pri poznámke s PDF; ostatné ostávajú vo verzii 2, aby ich otvorila aj aplikácia 0.5.
+- Veľkosť strany poznámky s PDF sa nedá meniť (ťahy by sa rozišli s textom).
+- Na plátne sa kreslí základ (1024 px na stranu) a po zastavení ostrý výrez v rozlíšení obrazovky.
+  Pri exporte do PDF sú strany PDF obrázky (220 dpi, pri veľa stranách menej kvôli pamäti).
 
 ## Synchronizácia s Dropboxom
 
