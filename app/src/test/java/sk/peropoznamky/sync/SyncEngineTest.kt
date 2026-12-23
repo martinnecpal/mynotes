@@ -16,6 +16,7 @@ import sk.peropoznamky.model.NotePdf
 import sk.peropoznamky.model.NoteRepository
 import sk.peropoznamky.model.NoteSerializer
 import sk.peropoznamky.model.PageFormat
+import sk.peropoznamky.model.Project
 import sk.peropoznamky.model.emptyNote
 import java.io.File
 import java.io.IOException
@@ -27,9 +28,17 @@ private class FakeRemote : RemoteStore {
     var beforeUpload: () -> Unit = {}
     private var counter = 0
 
-    fun put(id: String, bytes: ByteArray) { files[id] = bytes to "r${++counter}" }
+    val projects = LinkedHashSet<String>()
+
+    fun put(id: String, bytes: ByteArray) { if ('/' in id) projects.add(Project.ofKey(id)); files[id] = bytes to "r${++counter}" }
     private fun describe(id: String) = files.getValue(id).let { (b, rev) -> RemoteFile(id, ContentHash.of(b), rev) }
-    override fun list(): List<RemoteFile> { lists++; return files.keys.map(::describe) }
+    override fun list(): RemoteListing { lists++; return RemoteListing(files.keys.map(::describe), projects.toSet()) }
+    override fun createProject(name: String) { projects.add(name) }
+    override fun deleteProject(name: String): Boolean {
+        if (files.keys.any { Project.ofKey(it) == name }) return false
+        projects.remove(name)
+        return true
+    }
     override fun download(file: RemoteFile): ByteArray { transfers++; return files.getValue(file.id).first }
     override fun upload(id: String, bytes: ByteArray, rev: String?): RemoteFile? {
         beforeUpload().also { beforeUpload = {} }
@@ -58,7 +67,8 @@ class SyncEngineTest {
         var gate: LocalGate = DirectGate
         fun sync() = runBlocking { SyncEngine(repo, remote, state, gate).run() }
         fun push() = runBlocking { SyncEngine(repo, remote, state, gate).pushEdits() }
-        fun save(id: String, title: String) = repo.save(emptyNote(id).also { it.title = title; it.modified = 2000L })
+        fun save(id: String, title: String) = repo.save(note(id).also { it.title = title; it.modified = 2000L })
+        private fun note(key: String) = emptyNote(Project.idOfKey(key)).also { it.project = Project.ofKey(key) }
         fun saveUntouched(id: String) = repo.save(emptyNote(id))
         fun title(id: String) = repo.load(id)?.title
         fun titles() = repo.list().map { it.title }.toSet()
@@ -252,5 +262,89 @@ class SyncEngineTest {
             assertArrayEquals(pdf.bytes, c.pdf!!.bytes)
             assertEquals(listOf(4, 6), c.pdfPages)
         }
+    }
+
+    @Test fun projectsTravelEvenEmpty() {
+        a.repo.createProject("Prázdny")
+        a.repo.createProject("Práca")
+        a.save("Práca/p1", "v práci")
+        assertFalse(a.push())
+        a.sync(); b.sync()
+        assertEquals(setOf("Prázdny", "Práca"), b.repo.projects())
+        assertEquals("v práci", b.title("Práca/p1"))
+        assertEquals("Práca", b.repo.list().single { it.id == "p1" }.project)
+        a.save("Práca/p1", "úprava")
+        assertTrue(a.push())
+        val again = SyncState(File(tmp.root, "a/stav"))
+        assertEquals(setOf("Prázdny", "Práca"), again.projects)
+        assertEquals(a.state.ids, again.ids)
+    }
+
+    @Test fun deletedProjectDisappearsWithItsNotesOnly() {
+        a.repo.createProject("Práca")
+        a.save("Práca/p1", "v práci")
+        a.sync(); b.sync()
+        a.repo.deleteProject("Práca")
+        a.sync(); b.sync(); a.sync()
+        for (d in listOf(a, b)) {
+            assertEquals(emptySet<String>(), d.repo.projects())
+            assertEquals(setOf("prvá", "stála"), d.titles())
+        }
+        assertEquals(emptySet<String>(), remote.projects)
+        assertEquals(setOf("spolocna", "stala"), remote.files.keys)
+    }
+
+    @Test fun editSavesNoteAndItsDeletedProject() {
+        a.repo.createProject("Práca")
+        a.save("Práca/p1", "jedna"); a.save("Práca/p2", "dva")
+        a.sync(); b.sync()
+        a.repo.deleteProject("Práca")
+        b.save("Práca/p1", "upravená v B")
+        a.sync(); b.sync(); a.sync(); b.sync()
+        for (d in listOf(a, b)) {
+            assertEquals(setOf("Práca"), d.repo.projects())
+            assertEquals(setOf("prvá", "stála", "upravená v B"), d.titles())
+        }
+    }
+
+    @Test fun moveTravels() {
+        a.repo.createProject("Práca")
+        a.repo.move("spolocna", "Práca")
+        a.sync(); b.sync()
+        for (d in listOf(a, b)) assertEquals(setOf("Práca/spolocna", "stala"), d.repo.ids())
+        assertEquals(setOf("Práca/spolocna", "stala"), remote.files.keys)
+    }
+
+    @Test fun conflictCopyStaysInProject() {
+        a.repo.createProject("Práca")
+        a.save("Práca/p1", "prvá verzia")
+        a.sync(); b.sync()
+        a.save("Práca/p1", "verzia A"); b.save("Práca/p1", "verzia B ")
+        a.sync(); b.sync(); a.sync()
+        assertEquals(setOf("verzia B ", "verzia A" + SyncEngine.COPY_SUFFIX), a.repo.list().filter { it.project == "Práca" }.map { it.title }.toSet())
+    }
+
+    @Test fun emptyDropboxRestoresProjects() {
+        a.repo.createProject("Práca")
+        a.save("Práca/p1", "v práci")
+        a.sync()
+        remote.files.clear(); remote.projects.clear()
+        a.sync()
+        assertEquals(setOf("Práca"), remote.projects)
+        assertEquals(setOf("prvá", "stála", "v práci"), a.titles())
+        assertEquals(3, remote.files.size)
+    }
+
+    @Test fun projectDeletedDuringSyncDoesNotComeBack() {
+        a.repo.createProject("Práca")
+        a.save("Práca/p1", "v práci")
+        a.sync()
+        a.save("Práca/p1", "úprava")
+        remote.beforeUpload = { a.repo.deleteProject("Práca") }
+        assertTrue(a.sync().incomplete)
+        a.sync()
+        assertEquals(emptySet<String>(), a.repo.projects())
+        assertEquals(emptySet<String>(), remote.projects)
+        assertEquals(setOf("spolocna", "stala"), remote.files.keys)
     }
 }

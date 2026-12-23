@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -97,10 +98,8 @@ import sk.peropoznamky.NotesViewModel
 import sk.peropoznamky.Tool
 import sk.peropoznamky.ToolSettings
 import sk.peropoznamky.model.NoteEditor
-import sk.peropoznamky.model.NoteMeta
 import sk.peropoznamky.model.PageFormat
 import sk.peropoznamky.model.Paper
-import sk.peropoznamky.sync.SyncManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -129,6 +128,7 @@ private fun MainScreen(vm: NotesViewModel) {
     var settings by remember { mutableStateOf(ToolSettings()) }
     var showList by rememberSaveable { mutableStateOf(true) }
     var renameOpen by remember { mutableStateOf(false) }
+    var moveOpen by remember { mutableStateOf(false) }
     var deleteOpen by remember { mutableStateOf(false) }
     var canvasView by remember { mutableStateOf<NoteCanvasView?>(null) }
     var pageDialogOpen by remember { mutableStateOf(false) }
@@ -172,14 +172,11 @@ private fun MainScreen(vm: NotesViewModel) {
         AnimatedVisibility(showList, enter = expandHorizontally(), exit = shrinkHorizontally()) {
             Row {
                 NoteList(
-                    notes = vm.notes,
-                    selectedId = editor?.note?.id,
-                    onOpen = vm::open,
-                    onNew = vm::newNote,
+                    vm = vm,
+                    selectedKey = editor?.note?.key,
                     editor = editor,
                     revision = revision,
                     canvasView = canvasView,
-                    sync = vm.sync,
                 )
                 VerticalDivider()
             }
@@ -226,7 +223,9 @@ private fun MainScreen(vm: NotesViewModel) {
                     onImport = { importLauncher.launch(arrayOf("application/pdf")) },
                     onPdf = { pdfLauncher.launch(fileName(".pdf")) },
                     onPng = { pngLauncher.launch(fileName(".png")) },
+                    hasNote = editor != null,
                     onRename = { renameOpen = true },
+                    onMove = { moveOpen = true },
                     onDelete = { deleteOpen = true },
                     onUpdate = vm.update?.let { it::checkNow },
                     onExit = {
@@ -246,7 +245,7 @@ private fun MainScreen(vm: NotesViewModel) {
                 onPaper = { editor?.setPaper(it) },
                 pageFormat = editor?.note?.pageFormat ?: PageFormat.INFINITE,
                 onPageFormat = { pageDialogOpen = true },
-                pageFormatEnabled = editor?.note?.pdf == null,
+                pageFormatEnabled = editor != null && editor.note.pdf == null,
             )
             HorizontalDivider()
             AndroidView(
@@ -302,6 +301,9 @@ private fun MainScreen(vm: NotesViewModel) {
             dismissButton = { TextButton(onClick = { deletePage = null }) { Text("Zrušiť") } },
         )
     }
+    if (moveOpen && editor != null) {
+        MoveDialog(vm.projects, editor.note.project, onDismiss = { moveOpen = false }, onConfirm = { moveOpen = false; vm.moveCurrent(it) })
+    }
     if (deleteOpen && editor != null) {
         AlertDialog(
             onDismissRequest = { deleteOpen = false },
@@ -315,36 +317,42 @@ private fun MainScreen(vm: NotesViewModel) {
 
 @Composable
 private fun NoteList(
-    notes: List<NoteMeta>,
-    selectedId: String?,
-    onOpen: (String) -> Unit,
-    onNew: () -> Unit,
+    vm: NotesViewModel,
+    selectedKey: String?,
     editor: NoteEditor?,
     revision: Int,
     canvasView: NoteCanvasView?,
-    sync: SyncManager?,
 ) {
+    val notes = vm.notes
     val fmt = remember { SimpleDateFormat("d. M. yyyy  HH:mm", Locale("sk")) }
     Column(Modifier.width(280.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Poznámky", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            FilledTonalButton(onClick = onNew) {
+            ProjectMenu(vm, Modifier.weight(1f))
+            FilledTonalButton(onClick = vm::newNote) {
                 Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Nová")
             }
         }
-        sync?.let { SyncRow(it) }
+        vm.sync?.let { SyncRow(it) }
+        if (notes.isEmpty()) {
+            Text(
+                "V projekte zatiaľ nie je žiadna poznámka. Vytvor ju tlačidlom Nová.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            items(notes, key = { it.id }) { n ->
-                val selected = n.id == selectedId
+            items(notes, key = { it.key }) { n ->
+                val selected = n.key == selectedKey
                 Column(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                        .clickable { onOpen(n.id) }
+                        .clickable { vm.open(n.key) }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     Text(n.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
@@ -390,17 +398,18 @@ private fun MiniMap(editor: NoteEditor?, revision: Int, canvasView: NoteCanvasVi
 }
 
 @Composable
-private fun MoreMenu(onImport: () -> Unit, onPdf: () -> Unit, onPng: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onUpdate: (() -> Unit)?, onExit: () -> Unit) {
+private fun MoreMenu(onImport: () -> Unit, onPdf: () -> Unit, onPng: () -> Unit, hasNote: Boolean, onRename: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit, onUpdate: (() -> Unit)?, onExit: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Ďalšie") }
         DropdownMenu(open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("Importovať PDF") }, leadingIcon = { Icon(Icons.Filled.FileOpen, null) }, onClick = { open = false; onImport() })
             HorizontalDivider()
-            DropdownMenuItem(text = { Text("Exportovať do PDF") }, leadingIcon = { Icon(Icons.Filled.PictureAsPdf, null) }, onClick = { open = false; onPdf() })
-            DropdownMenuItem(text = { Text("Exportovať ako obrázok (PNG)") }, leadingIcon = { Icon(Icons.Filled.Image, null) }, onClick = { open = false; onPng() })
-            DropdownMenuItem(text = { Text("Premenovať") }, leadingIcon = { Icon(Icons.Filled.DriveFileRenameOutline, null) }, onClick = { open = false; onRename() })
-            DropdownMenuItem(text = { Text("Zmazať") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = { open = false; onDelete() })
+            DropdownMenuItem(text = { Text("Exportovať do PDF") }, leadingIcon = { Icon(Icons.Filled.PictureAsPdf, null) }, enabled = hasNote, onClick = { open = false; onPdf() })
+            DropdownMenuItem(text = { Text("Exportovať ako obrázok (PNG)") }, leadingIcon = { Icon(Icons.Filled.Image, null) }, enabled = hasNote, onClick = { open = false; onPng() })
+            DropdownMenuItem(text = { Text("Premenovať") }, leadingIcon = { Icon(Icons.Filled.DriveFileRenameOutline, null) }, enabled = hasNote, onClick = { open = false; onRename() })
+            DropdownMenuItem(text = { Text("Presunúť do projektu") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.DriveFileMove, null) }, enabled = hasNote, onClick = { open = false; onMove() })
+            DropdownMenuItem(text = { Text("Zmazať poznámku") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, enabled = hasNote, onClick = { open = false; onDelete() })
             HorizontalDivider()
             if (onUpdate != null) {
                 DropdownMenuItem(text = { Text("Skontrolovať aktualizáciu") }, leadingIcon = { Icon(Icons.Filled.SystemUpdate, null) }, onClick = { open = false; onUpdate() })

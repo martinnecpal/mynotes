@@ -65,12 +65,46 @@ class DropboxClientTest {
 
     @Test fun listFollowsPagesAndIgnoresOtherFiles() {
         answer = { r ->
-            if (r.path.endsWith("/continue")) json("""{"entries":[{".tag":"file","name":"b.ppn","content_hash":"h2","rev":"r2"},{".tag":"deleted","name":"a.ppn"}],"cursor":"c2","has_more":false}""")
-            else json("""{"entries":[{".tag":"file","name":"a.ppn","content_hash":"h1","rev":"r1"},{".tag":"file","name":"b (conflicted copy).ppn","content_hash":"x","rev":"x"},{".tag":"folder","name":"priecinok"}],"cursor":"c1","has_more":true}""")
+            if (r.path.endsWith("/continue")) json("""{"entries":[{".tag":"file","name":"b.ppn","path_lower":"/b.ppn","content_hash":"h2","rev":"r2"},{".tag":"deleted","name":"a.ppn","path_lower":"/a.ppn"}],"cursor":"c2","has_more":false}""")
+            else json("""{"entries":[{".tag":"file","name":"a.ppn","path_lower":"/a.ppn","content_hash":"h1","rev":"r1"},{".tag":"file","name":"b (conflicted copy).ppn","path_lower":"/b (conflicted copy).ppn","content_hash":"x","rev":"x"}],"cursor":"c1","has_more":true}""")
         }
-        assertEquals(listOf("b" to "r2"), client.list().map { it.id to it.rev })
+        assertEquals(listOf("b" to "r2"), client.list().notes.map { it.id to it.rev })
         assertEquals("c2", client.cursor)
         assertEquals("c1", JSONObject(String(requests[1].body)).getString("cursor"))
+    }
+
+    @Test fun foldersAreProjects() {
+        fun folder(path: String, name: String) = """{".tag":"folder","name":"$name","path_lower":"$path"}"""
+        fun file(path: String) = """{".tag":"file","name":"${path.substringAfterLast('/')}","path_lower":"$path","content_hash":"h","rev":"r"}"""
+        val entries = listOf(
+            folder("/práca", "Práca"), folder("/prázdny", "Prázdny"), folder("/debug", "debug"), folder("/práca/vnorený", "Vnorený"),
+            file("/a.ppn"), file("/práca/b.ppn"), file("/debug/c.ppn"), file("/práca/vnorený/d.ppn"),
+        )
+        answer = { json("""{"entries":$entries,"cursor":"c","has_more":false}""") }
+        val l = client.list()
+        assertTrue(JSONObject(String(requests[0].body)).getBoolean("recursive"))
+        assertEquals(setOf("Práca", "Prázdny"), l.projects)
+        assertEquals(setOf("a", "Práca/b"), l.notes.map { it.id }.toSet())
+    }
+
+    @Test fun projectNameInHeaderIsAscii() {
+        answer = { json("""{"content_hash":"h","rev":"r1"}""") }
+        client.upload("Práca/a", byteArrayOf(1), null)
+        assertTrue(requests[0].arg!!.all { it.code < 0x7f })
+        assertEquals("/Práca/a.ppn", JSONObject(requests[0].arg!!).getString("path"))
+    }
+
+    @Test fun projectWithForeignFilesIsNotDeleted() {
+        answer = { json("""{"entries":[{".tag":"file","name":"faktura.pdf"}],"cursor":"c","has_more":false}""") }
+        assertFalse(client.deleteProject("Práca"))
+        assertEquals(1, requests.size)
+        answer = { json("""{"entries":[],"cursor":"c","has_more":false}""") }
+        assertTrue(client.deleteProject("Práca"))
+        assertEquals("/2/files/delete_v2", requests.last().path)
+        answer = { 409 to """{"error_summary":"path/not_found/."}""".toByteArray() }
+        assertTrue(client.deleteProject("Práca"))
+        answer = { 409 to """{"error_summary":"path/conflict/folder/."}""".toByteArray() }
+        client.createProject("Práca") // už existuje, nie je to chyba
     }
 
     @Test fun missingSubfolderIsCreated() {
@@ -84,7 +118,7 @@ class DropboxClientTest {
             }
         }
         val c = DropboxClient("kluc", "obnova", "/debug", DropboxClient.Hosts(url, url, url))
-        assertTrue(c.list().isEmpty())
+        assertTrue(c.list().notes.isEmpty())
         assertEquals("c", c.cursor)
         c.upload("a", byteArrayOf(1), null)
         assertEquals("/debug/a.ppn", JSONObject(requests.last().arg!!).getString("path"))

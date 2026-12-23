@@ -3,7 +3,9 @@ package sk.peropoznamky.model
 import kotlin.math.ceil
 import kotlin.math.floor
 
-data class NoteMeta(val id: String, val title: String, val created: Long, val modified: Long)
+data class NoteMeta(val id: String, val title: String, val created: Long, val modified: Long, val project: String = Project.NONE) {
+    val key get() = Project.key(project, id)
+}
 
 /**
  * Poznámka. Ak má [pageFormat] veľkosť, plátno tvorí [pageCount] strán pod sebou
@@ -25,13 +27,18 @@ class Note(
     /** Pre každú stranu poznámky index strany v [pdf], alebo [NO_PDF_PAGE]. Bez PDF prázdne. */
     var pdfPages: List<Int> = emptyList(),
 ) {
+    /** Projekt, v ktorom je poznámka. Neukladá sa do súboru, určuje ho priečinok. */
+    var project: String = Project.NONE
+    val key get() = Project.key(project, id)
+
     /** Nová poznámka, do ktorej používateľ ešte nič nenapísal ani ju inak nezmenil. */
     val untouched get() = strokes.isEmpty() && modified == created && pdf == null
 
-    val meta get() = NoteMeta(id, title, created, modified)
+    val meta get() = NoteMeta(id, title, created, modified, project)
 
     /** Kópia zoznamu ťahov na bezpečné uloženie v inom vlákne. */
     fun snapshot() = Note(id, title, created, modified, paper, strokes.toMutableList(), pageFormat, pxPerMm, pageCount, pdf, pdfPages)
+        .also { it.project = project }
 
     fun contentBounds(): Box? = strokes.map { it.bounds }.reduceOrNull { a, b -> a.union(b) }
 

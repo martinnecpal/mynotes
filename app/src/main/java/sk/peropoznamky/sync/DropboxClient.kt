@@ -2,6 +2,7 @@ package sk.peropoznamky.sync
 
 import org.json.JSONObject
 import sk.peropoznamky.model.NoteRepository
+import sk.peropoznamky.model.Project
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -38,7 +39,7 @@ object DropboxAuth {
 private fun form(vararg p: Pair<String, String>) =
     p.joinToString("&") { (k, v) -> "$k=" + URLEncoder.encode(v, "UTF-8") }
 
-/** Malý klient Dropbox HTTP API. Poznámky sú v [folder] (prázdny = koreň priečinka aplikácie) ako <id>.ppn. */
+/** Malý klient Dropbox HTTP API. Poznámky sú v [folder] (prázdny = koreň priečinka aplikácie) ako <id>.ppn, projekty sú jeho podpriečinky. */
 class DropboxClient(
     private val appKey: String,
     private val refreshToken: String,
@@ -65,27 +66,68 @@ class DropboxClient(
     var cursor: String? = null
         private set
 
-    override fun list(): List<RemoteFile> {
-        val found = LinkedHashMap<String, RemoteFile>()
+    override fun list(): RemoteListing {
+        // Kľúč = path_lower; iba v ňom má Dropbox celú cestu vždy v rovnakom tvare.
+        val found = LinkedHashMap<String, JSONObject>()
         var page = firstPage()
         while (true) {
             val entries = page.getJSONArray("entries")
             for (i in 0 until entries.length()) {
                 val e = entries.getJSONObject(i)
-                val id = NoteRepository.idOf(e.getString("name")) ?: continue
-                if (e.getString(".tag") == "file") found[id] = remoteFile(id, e) else found.remove(id)
+                val path = e.getString("path_lower")
+                if (e.getString(".tag") == "deleted") found.keys.removeAll { it == path || it.startsWith("$path/") }
+                else found[path] = e
             }
             val next = page.getString("cursor")
             if (!page.getBoolean("has_more")) {
                 cursor = next
-                return found.values.toList()
+                return listing(found)
             }
             page = rpc("files/list_folder/continue", JSONObject().put("cursor", next))
         }
     }
 
+    /** Vyberie projekty (priečinky prvej úrovne) a poznámky v nich a v koreni; ostatné ignoruje. */
+    private fun listing(entries: Map<String, JSONObject>): RemoteListing {
+        val root = folder.lowercase()
+        val projects = HashMap<String, String>() // cesta priečinka -> projekt
+        for ((path, e) in entries) {
+            val name = e.getString("name")
+            if (e.getString(".tag") == "folder" && path.substringBeforeLast('/') == root && Project.isValid(name)) projects[path] = name
+        }
+        val notes = entries.mapNotNull { (path, e) ->
+            if (e.getString(".tag") != "file") return@mapNotNull null
+            val id = NoteRepository.idOf(e.getString("name")) ?: return@mapNotNull null
+            val parent = path.substringBeforeLast('/')
+            val project = if (parent == root) Project.NONE else projects[parent] ?: return@mapNotNull null
+            remoteFile(Project.key(project, id), e)
+        }
+        return RemoteListing(notes, projects.values.toSet())
+    }
+
+    override fun createProject(name: String) {
+        try {
+            rpc("files/create_folder_v2", JSONObject().put("path", "$folder/$name"))
+        } catch (e: DropboxException) {
+            if (e.status != 409 || "conflict/folder" !in e.message.orEmpty()) throw e
+        }
+    }
+
+    override fun deleteProject(name: String): Boolean {
+        val path = "$folder/$name"
+        return try {
+            // Mazanie priečinka zmaže všetko v ňom, preto sa najprv overí, že je prázdny.
+            val rest = rpc("files/list_folder", JSONObject().put("path", path))
+            if (rest.getJSONArray("entries").length() > 0 || rest.getBoolean("has_more")) return false
+            rpc("files/delete_v2", JSONObject().put("path", path))
+            true
+        } catch (e: DropboxException) {
+            if (e.status == 409 && "not_found" in e.message.orEmpty()) true else throw e
+        }
+    }
+
     private fun firstPage(): JSONObject {
-        val arg = JSONObject().put("path", folder).put("limit", 2000)
+        val arg = JSONObject().put("path", folder).put("limit", 2000).put("recursive", true)
         return try {
             rpc("files/list_folder", arg)
         } catch (e: DropboxException) {
@@ -111,7 +153,7 @@ class DropboxClient(
             val answer = authorized { token ->
                 post(
                     "${hosts.content}/2/files/upload", bytes, "Authorization" to "Bearer $token",
-                    "Dropbox-API-Arg" to arg.toString(), "Content-Type" to "application/octet-stream",
+                    "Dropbox-API-Arg" to headerJson(arg), "Content-Type" to "application/octet-stream",
                 )
             }
             remoteFile(id, JSONObject(String(answer)))
@@ -186,6 +228,11 @@ class DropboxClient(
     private fun path(id: String) = "$folder/$id${NoteRepository.EXT}"
 
     private fun remoteFile(id: String, e: JSONObject) = RemoteFile(id, e.getString("content_hash"), e.getString("rev"))
+
+    /** Hlavička HTTP smie mať iba ASCII; diakritika v názve projektu sa zapíše ako \\uXXXX. */
+    private fun headerJson(o: JSONObject) = buildString {
+        for (c in o.toString()) if (c.code < 0x7f) append(c) else append("\\u%04x".format(c.code))
+    }
 
     private fun rpc(name: String, arg: JSONObject?): JSONObject {
         val answer = authorized { token ->

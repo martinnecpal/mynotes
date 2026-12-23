@@ -6,18 +6,27 @@ import kotlinx.coroutines.sync.withLock
 import sk.peropoznamky.model.Note
 import sk.peropoznamky.model.NoteRepository
 import sk.peropoznamky.model.NoteSerializer
+import sk.peropoznamky.model.Project
 import java.util.UUID
 
+/** [id] = kľúč poznámky, pozri [Project]. */
 class RemoteFile(val id: String, val hash: String, val rev: String)
+
+/** Obsah úložiska: poznámky a projekty (aj prázdne). */
+class RemoteListing(val notes: List<RemoteFile>, val projects: Set<String>)
 
 /** Vzdialené úložisko poznámok. Metódy blokujú; chyba siete = IOException. */
 interface RemoteStore {
-    fun list(): List<RemoteFile>
+    fun list(): RemoteListing
     fun download(file: RemoteFile): ByteArray
     /** [rev] = revízia, ktorú nahrádzame (null = nový súbor). Vráti null, ak ju medzitým niekto zmenil. */
     fun upload(id: String, bytes: ByteArray, rev: String?): RemoteFile?
     /** Zmaže súbor, len ak sa odvtedy nezmenil. */
     fun delete(file: RemoteFile): Boolean
+    /** Vytvorí projekt; ak už existuje, nič sa nestane. */
+    fun createProject(name: String)
+    /** Zmaže projekt, len ak je prázdny; false = niečo v ňom ostalo. */
+    fun deleteProject(name: String): Boolean
 }
 
 /**
@@ -76,7 +85,7 @@ class SyncEngine(
      * (nová, zmazaná alebo nečitateľná poznámka, konflikt).
      */
     suspend fun pushEdits(): Boolean {
-        if (state.ids.isEmpty()) return false
+        if (state.ids.isEmpty() || repo.projects() != state.projects) return false
         val edited = ArrayList<Pair<String, String>>()
         for (id in repo.ids() + state.ids) {
             val here = repo.contentHash(id)
@@ -95,7 +104,8 @@ class SyncEngine(
 
     /** Vráti true, ak treba porovnať znova (konflikt alebo súbežná zmena). */
     private suspend fun pass(): Boolean {
-        val there = remote.list().associateBy { it.id }
+        val listing = remote.list()
+        val there = listing.notes.associateBy { it.id }
         // Aplikácia má vždy aspoň jednu poznámku. Prázdny Dropbox preto znamená stratený
         // priečinok, nie úmyselné zmazanie všetkého – poznámky sa nahrajú znova.
         if (there.isEmpty()) state.clear()
@@ -129,7 +139,48 @@ class SyncEngine(
             currentCoroutineContext().ensureActive()
             d()
         }
+        syncProjects(listing.projects)
         return again
+    }
+
+    /**
+     * Priečinky projektov, až po poznámkach: projekt sa odstráni, len keď v ňom už nič neostalo.
+     * Upravená poznámka tak zachráni aj svoj projekt.
+     */
+    private suspend fun syncProjects(there: Set<String>) {
+        val here = repo.projects()
+        for (name in here + there + state.projects) {
+            currentCoroutineContext().ensureActive()
+            val known = name in state.projects
+            when {
+                name in here && name in there -> state.putProject(name)
+                name in here && known -> removeLocalProject(name)
+                // Dropbox nerozlišuje veľkosť písmen: „praca“ je tam ten istý priečinok ako „Praca“.
+                name in here && there.any { it.equals(name, ignoreCase = true) } -> removeLocalProject(name)
+                name in here -> {
+                    remote.createProject(name)
+                    state.putProject(name)
+                }
+                name in there && !known -> {
+                    repo.createProject(name)
+                    state.putProject(name)
+                    localChanged = true
+                }
+                name in there -> {
+                    // Zmazaný počas tejto synchronizácie: jeho poznámky sa v Dropboxe zmažú až pri ďalšej.
+                    if (!remote.deleteProject(name) && state.ids.any { Project.ofKey(it) == name }) postponed = true
+                    // Inak v ňom ostalo niečo cudzie a projekt sa pri ďalšej synchronizácii vráti.
+                    else state.removeProject(name)
+                }
+                else -> state.removeProject(name)
+            }
+        }
+    }
+
+    private suspend fun removeLocalProject(name: String) {
+        if (!NoteRepository.lock.withLock { repo.deleteProjectIfEmpty(name) }) return
+        state.removeProject(name)
+        localChanged = true
     }
 
     private fun isUntouched(id: String): Boolean =
@@ -184,14 +235,16 @@ class SyncEngine(
         onTransfer()
         val other = parse(r.id, remote.download(r)) ?: return false
         // Id závisí od obsahu: po prerušení nevznikne druhá kópia.
+        val project = Project.ofKey(r.id)
         val copyId = UUID.nameUUIDFromBytes("${r.id}/${r.hash}".toByteArray()).toString()
-        if (repo.contentHash(copyId) == null) {
+        val copyKey = Project.key(project, copyId)
+        if (repo.contentHash(copyKey) == null) {
             val copy = Note(
                 copyId, other.title + COPY_SUFFIX, other.created, other.modified, other.paper,
                 other.strokes, other.pageFormat, other.pxPerMm, other.pageCount,
                 other.pdf, other.pdfPages,
-            )
-            if (!store(copyId, copy, NoteSerializer.toBytes(copy), null)) return false
+            ).also { it.project = project }
+            if (!store(copyKey, copy, NoteSerializer.toBytes(copy), null)) return false
         }
         state.put(r.id, r.hash, r.rev)
         return true
@@ -203,7 +256,7 @@ class SyncEngine(
         } catch (e: Exception) {
             null // poškodený súbor alebo novšia verzia formátu
         }
-        if (note?.id == id) return note
+        if (note != null && note.id == Project.idOfKey(id)) return note.also { it.project = Project.ofKey(id) }
         problems.add(id)
         return null
     }
