@@ -127,6 +127,11 @@ Zásady:
   `PeroPoznamky.apk` ani číslo 100 v `build.yml` nemeň, staršie aplikácie by aktualizáciu nenašli.
 - Pred inštaláciou sa uložia poznámky; ak sa to nepodarí, inštalácia sa nespustí.
 
+## Súkromie
+
+- `SUKROMIE.md` je vyhlásenie pre používateľov. Uprav ho v tom istom PR, keď sa zmení, čo aplikácia ukladá, kam sa pripája,
+  aké má oprávnenia alebo čo ostane po odpojení a zmazaní.
+
 ## Verzie a knižnice
 
 - AGP 8.13.2, Gradle 8.14.3 (wrapper), Kotlin 2.2.21, compileSdk/targetSdk 36, minSdk 29, JVM target 17
