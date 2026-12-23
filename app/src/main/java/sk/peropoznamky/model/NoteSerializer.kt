@@ -5,9 +5,12 @@ import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.UTFDataFormatException
+import kotlin.math.abs
 
 /** Vlastný binárny formát poznámky (.ppn). */
 object NoteSerializer {
@@ -17,6 +20,13 @@ object NoteSerializer {
     // Verzia 2: za typom papiera nasleduje veľkosť strany (mm), px na mm a počet strán.
     // Verzia 3: za počtom strán nasleduje strana PDF pre každú stranu poznámky, dĺžka PDF a samotné PDF.
     // Zapisuje sa iba pri poznámke s PDF, aby ostatné vedeli otvoriť aj zariadenia so staršou aplikáciou.
+
+    // Hranice pre poškodené súbory, ďaleko nad tým, čo aplikácia vytvorí. Čísla mimo nich by kreslenie zacyklili.
+    const val MAX_PAGES = 100_000
+    private const val MAX_PX_PER_MM = 1000f
+    private const val MAX_COORDINATE = 1e9f
+    /** Koľko čísel sa číta naraz; viac pamäte sa vyhradí, až keď sú v súbore naozaj dáta. */
+    private const val CHUNK = 64 * 1024
 
     fun write(note: Note, out: OutputStream) {
         val d = DataOutputStream(BufferedOutputStream(out))
@@ -60,7 +70,16 @@ object NoteSerializer {
         return NoteMeta(d.readUTF(), d.readUTF(), d.readLong(), d.readLong())
     }
 
-    fun read(input: InputStream): Note {
+    /** Poškodený súbor vždy skončí ako IOException. */
+    fun read(input: InputStream): Note = try {
+        readNote(input)
+    } catch (e: EOFException) {
+        throw IOException(CORRUPT, e)
+    } catch (e: UTFDataFormatException) {
+        throw IOException(CORRUPT, e)
+    }
+
+    private fun readNote(input: InputStream): Note {
         val d = DataInputStream(BufferedInputStream(input))
         val version = checkHeader(d)
         val id = d.readUTF()
@@ -75,18 +94,21 @@ object NoteSerializer {
             format = PageFormat(d.readFloat(), d.readFloat())
             pxPerMm = d.readFloat()
             pageCount = d.readInt().coerceAtLeast(1)
+            // Porovnania sú napísané tak, aby neprešlo ani NaN.
+            check(abs(format.widthMm) <= PageFormat.MAX_MM && abs(format.heightMm) <= PageFormat.MAX_MM)
+            check(pxPerMm in 0f..MAX_PX_PER_MM && pageCount <= MAX_PAGES)
         }
         var pdf: NotePdf? = null
         var pdfPages = emptyList<Int>()
         if (version >= 3) {
             pdfPages = ArrayList<Int>().apply { repeat(pageCount) { add(d.readInt()) } }
             val length = d.readInt()
-            if (length !in 1..NotePdf.MAX_BYTES) throw IOException("Poškodený súbor")
+            check(length in 1..NotePdf.MAX_BYTES)
             pdf = NotePdf(ByteArray(length).also { d.readFully(it) })
         }
         val count = d.readInt()
-        if (count < 0) throw IOException("Poškodený súbor")
-        val strokes = ArrayList<StrokeData>(count)
+        check(count >= 0)
+        val strokes = ArrayList<StrokeData>(count.coerceAtMost(CHUNK))
         repeat(count) {
             val kind = BrushKind.of(d.readInt())
             val color = d.readInt()
@@ -95,17 +117,35 @@ object NoteSerializer {
             val unit = d.readFloat()
             val seed = d.readInt()
             val n = d.readInt()
-            if (n < 0 || n % StrokeData.STRIDE != 0) throw IOException("Poškodený súbor")
-            val pts = FloatArray(n) { d.readFloat() }
+            check(n >= 0 && n % StrokeData.STRIDE == 0 && abs(size) <= MAX_COORDINATE)
+            val pts = readFloats(d, n)
+            for (i in 0 until n step StrokeData.STRIDE) check(abs(pts[i]) <= MAX_COORDINATE && abs(pts[i + 1]) <= MAX_COORDINATE)
             strokes.add(StrokeData(kind, color, size, toolType, unit, seed, pts))
         }
         return Note(id, title, created, modified, paper, strokes, format, pxPerMm, pageCount, pdf, pdfPages)
+    }
+
+    private fun readFloats(d: DataInputStream, n: Int): FloatArray {
+        var a = FloatArray(n.coerceAtMost(CHUNK))
+        var i = 0
+        while (true) {
+            while (i < a.size) a[i++] = d.readFloat()
+            if (i == n) return a
+            a = a.copyOf(minOf(n.toLong(), a.size * 2L).toInt())
+        }
+    }
+
+    private const val CORRUPT = "Poškodený súbor"
+
+    private fun check(ok: Boolean) {
+        if (!ok) throw IOException(CORRUPT)
     }
 
     /** Vráti verziu súboru. */
     private fun checkHeader(d: DataInputStream): Int {
         if (d.readInt() != MAGIC) throw IOException("Nie je to súbor poznámky")
         val v = d.readInt()
+        check(v >= 1)
         if (v > VERSION) throw IOException("Novšia verzia súboru ($v)")
         return v
     }

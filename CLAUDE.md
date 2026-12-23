@@ -76,6 +76,8 @@ Zásady:
 - Strany: `Note.pxPerMm` (densityDpi / 25,4 pri prvom zvolení strany) prevádza mm na svetové px; strana i je na
   y = i · (výška + 8 mm). Ťah patrí strane podľa stredu ohraničenia; zmazanie/vloženie strany posúva ťahy
   (nové objekty StrokeData) a je jeden krok späť.
+- `NoteSerializer.read` smie pri poškodenom súbore skončiť iba ako `IOException`: pamäť vyhradzuj podľa skutočných dát, nie podľa
+  čísla v súbore, a nové polia over (`CorruptFileTest`).
 - Formát `.ppn` je u používateľa v tablete: pri zmene zvýš `VERSION` a zachovaj čítanie starších verzií.
 
 ## Import PDF
