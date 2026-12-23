@@ -3,6 +3,7 @@ package sk.peropoznamky.model
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -55,8 +56,13 @@ class StorageTest {
         val a = repo.create("A", 100L).also { it.strokes.add(line(0f, 0f, 5f, 5f)) }
         val b = repo.create("B", 200L)
         repo.save(a); repo.save(b)
-        // poškodený súbor nesmie zhodiť zoznam
+        // poškodený súbor nesmie zhodiť zoznam ani z neho zmiznúť
         dir.resolve("zly${NoteRepository.EXT}").writeText("nezmysel")
+        val bad = repo.list().single { it.unreadable }
+        assertEquals("zly", bad.key)
+        assertEquals(dir.resolve("zly.ppn").lastModified(), bad.modified)
+        assertThrows(IOException::class.java) { repo.load("zly") }
+        repo.delete("zly")
 
         assertEquals(listOf("B", "A"), repo.list().map { it.title }) // najnovšia prvá
         assertEquals(1, repo.load(a.id)!!.strokes.size)
@@ -69,6 +75,15 @@ class StorageTest {
         repo.delete(a.id)
         assertNull(repo.load(a.id))
         assertEquals(listOf("B"), repo.list().map { it.title })
+    }
+
+    /** Poškodené id by inak dalo dve poznámky s rovnakým kľúčom. */
+    @Test fun wrongIdIsUnreadable() {
+        val repo = NoteRepository(tmp.newFolder("notes"))
+        repo.createProject("Práca")
+        repo.file("Práca/ine").writeBytes(NoteSerializer.toBytes(sample()))
+        assertEquals(listOf("Práca/ine" to true), repo.list().map { it.key to it.unreadable })
+        assertThrows(IOException::class.java) { repo.load("Práca/ine") }
     }
 
     @Test fun snapshotIsIndependent() {

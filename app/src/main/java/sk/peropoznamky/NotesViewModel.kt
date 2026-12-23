@@ -67,6 +67,13 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
     var pdfImport by mutableStateOf<PdfImport?>(null)
         private set
 
+    /** Poznámka, ktorú sa nepodarilo otvoriť; UI ponúkne obnovu. */
+    var unreadable by mutableStateOf<Unreadable?>(null)
+    var restoring by mutableStateOf(false)
+        private set
+
+    class Unreadable(val key: String, val reason: String)
+
     /** Synchronizácia s Dropboxom; null, ak v tejto verzii nie je zapnutá. */
     val sync: SyncManager? = if (SyncManager.available) SyncManager.get(app) else null
     /** Aktualizácie z GitHubu; null v DEBUG verzii. */
@@ -180,11 +187,33 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
                 val note = try {
                     withContext(Dispatchers.IO) { repo.load(key) }
                 } catch (e: Exception) {
-                    error = "Poznámku sa nepodarilo otvoriť: ${e.message}"
+                    unreadable = Unreadable(key, e.message ?: "neznáma chyba")
                     null
                 } ?: return@launch
                 show(NoteEditor(note, onChange = ::onEdited))
                 revision++
+            }
+        }
+    }
+
+    /** Nahradí nečitateľnú poznámku verziou z Dropboxu a otvorí ju. */
+    fun restoreUnreadable() {
+        val key = unreadable?.key ?: return
+        val s = sync ?: return
+        if (restoring) return
+        restoring = true
+        viewModelScope.launch {
+            try {
+                val problem = s.restore(key)
+                if (problem != null) {
+                    error = problem
+                    return@launch
+                }
+                unreadable = null
+                refreshList()
+                open(key)
+            } finally {
+                restoring = false
             }
         }
     }
@@ -272,7 +301,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
 
     private suspend fun openFirst() {
         refreshList()
-        val next = notes.firstOrNull()
+        val next = notes.firstOrNull { !it.unreadable }
         when {
             next != null -> open(next.key)
             // Aspoň jedna poznámka musí existovať: prázdny Dropbox synchronizácia berie ako stratený.

@@ -268,6 +268,7 @@ private fun MainScreen(vm: NotesViewModel) {
     }
 
     vm.update?.let { UpdateDialogs(it, vm::saveBeforeUpdate) }
+    vm.unreadable?.let { UnreadableDialog(vm, it) }
     vm.pdfImport?.let { PdfImportDialog(it, onDismiss = vm::cancelImport, onConfirm = vm::importPages) }
     if (renameOpen && editor != null) {
         var text by remember { mutableStateOf(editor.note.title) }
@@ -355,7 +356,11 @@ private fun NoteList(
                         .clickable { vm.open(n.key) }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Text(n.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(
+                        n.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (n.unreadable) MaterialTheme.colorScheme.error else Color.Unspecified,
+                    )
                     Text(fmt.format(Date(n.modified)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

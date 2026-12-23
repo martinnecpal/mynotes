@@ -102,6 +102,21 @@ class SyncEngine(
         return problems.isEmpty()
     }
 
+    enum class Restore { DONE, NOT_FOUND, UNREADABLE, CHANGED }
+
+    /** Nečitateľný miestny súbor nahradí verziou z Dropboxu, ale len ak sa tá dá prečítať. Čitateľnú poznámku nemení. */
+    suspend fun restore(id: String): Restore {
+        val expected = repo.contentHash(id)
+        if (repo.readBytes(id)?.let { parse(id, it) } != null) return Restore.DONE
+        val r = remote.list().notes.firstOrNull { it.id == id } ?: return Restore.NOT_FOUND
+        onTransfer()
+        val bytes = remote.download(r)
+        val note = parse(id, bytes) ?: return Restore.UNREADABLE
+        if (!store(id, note, bytes, expected)) return Restore.CHANGED
+        state.put(id, r.hash, r.rev)
+        return Restore.DONE
+    }
+
     /** Vráti true, ak treba porovnať znova (konflikt alebo súbežná zmena). */
     private suspend fun pass(): Boolean {
         val listing = remote.list()
