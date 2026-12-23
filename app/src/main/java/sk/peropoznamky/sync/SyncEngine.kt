@@ -263,11 +263,7 @@ class SyncEngine(
         val copyId = UUID.nameUUIDFromBytes("${r.id}/${r.hash}".toByteArray()).toString()
         val copyKey = Project.key(project, copyId)
         if (repo.contentHash(copyKey) == null) {
-            val copy = Note(
-                copyId, other.title + COPY_SUFFIX, other.created, other.modified, other.paper,
-                other.strokes, other.pageFormat, other.pxPerMm, other.pageCount,
-                other.pdf, other.pdfPages,
-            ).also { it.project = project }
+            val copy = other.copyAs(copyId, other.title + COPY_SUFFIX)
             if (!store(copyKey, copy, NoteSerializer.toBytes(copy), null)) return false
         }
         state.put(r.id, r.hash, r.rev)

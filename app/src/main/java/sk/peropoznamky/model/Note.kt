@@ -44,6 +44,10 @@ class Note(
     fun snapshot() = Note(id, title, created, modified, paper, strokes.toMutableList(), pageFormat, pxPerMm, pageCount, pdf, pdfPages)
         .also { it.project = project }
 
+    /** Samostatná kópia s iným id, v tom istom projekte. */
+    fun copyAs(id: String, title: String) = Note(id, title, created, modified, paper, strokes, pageFormat, pxPerMm, pageCount, pdf, pdfPages)
+        .also { it.project = project }
+
     fun contentBounds(): Box? = strokes.map { it.bounds }.reduceOrNull { a, b -> a.union(b) }
 
     val paged get() = !pageFormat.isInfinite && pxPerMm > 0f

@@ -30,6 +30,8 @@ Staršia verzia sa aktualizuje rovnako ako pri prvej inštalácii.
 | Písať do PDF | menu ⋮ › Importovať PDF, vyber strany (najviac 32 MB); vznikne nová poznámka |
 | Obnoviť zmazanú poznámku | menu ⋮ › Kôš; poznámky v ňom ostanú 30 dní |
 | Export | menu ⋮ › PDF alebo PNG |
+| Zálohovať všetko | menu ⋮ › Exportovať všetky poznámky; vznikne súbor ZIP aj s projektmi |
+| Načítať zálohu | menu ⋮ › Importovať zo zálohy; existujúce poznámky sa neprepíšu |
 
 Poznámky sa ukladajú automaticky do tabletu (súbory `.ppn` v úložisku aplikácie).
 
