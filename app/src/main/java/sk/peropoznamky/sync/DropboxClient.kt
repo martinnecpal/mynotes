@@ -170,6 +170,16 @@ class DropboxClient(
 
     fun accountEmail(): String = rpc("users/get_current_account", null).getString("email")
 
+    /** Obsadené a celkové miesto účtu (pri tímovom účte celého tímu); null, ak ho Dropbox neuvádza. */
+    fun spaceUsage(): SpaceUsage? {
+        val o = rpc("users/get_space_usage", null)
+        val allocation = o.getJSONObject("allocation")
+        val total = allocation.optLong("allocated", 0)
+        if (total <= 0) return null
+        val used = if (allocation.getString(".tag") == "team") allocation.getLong("used") else o.getLong("used")
+        return SpaceUsage(used, total)
+    }
+
     /** Zruší prístup tohto zariadenia. */
     fun revoke() { rpc("auth/token/revoke", null) }
 

@@ -126,6 +126,27 @@ class DropboxClientTest {
         assertEquals("null", String(requests[0].body))
     }
 
+    @Test fun spaceUsageOfPersonalAndTeamAccount() {
+        answer = { json("""{"used":1073741824,"allocation":{".tag":"individual","allocated":5368709120}}""") }
+        val s = client.spaceUsage()!!
+        assertEquals("/2/users/get_space_usage", requests[0].path)
+        assertEquals(0.2f, s.usedFraction, 0.001f)
+        assertEquals(listOf("1 GB", "5 GB", "4 GB"), listOf(s.used, s.total, s.free).map(SpaceUsage::format))
+
+        answer = { json("""{"used":10,"allocation":{".tag":"team","used":300,"allocated":1000}}""") }
+        assertEquals(SpaceUsage(300, 1000), client.spaceUsage())
+        answer = { json("""{"used":10,"allocation":{".tag":"other"}}""") }
+        assertNull(client.spaceUsage())
+    }
+
+    @Test fun spaceFormatAndOverfullAccount() {
+        assertEquals("1,5 GB", SpaceUsage.format(1536L * 1024 * 1024))
+        assertEquals("0,5 MB", SpaceUsage.format(512L * 1024))
+        val over = SpaceUsage(600, 500)
+        assertEquals(0L, over.free)
+        assertEquals(1f, over.usedFraction, 0f)
+    }
+
     @Test(expected = DropboxAuthException::class) fun revokedAccessNeedsNewLogin() {
         tokenAnswer = 400 to """{"error":"invalid_grant"}"""
         client.list()
