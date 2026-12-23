@@ -13,6 +13,12 @@ import sk.peropoznamky.model.Paper
 import kotlin.math.ceil
 import kotlin.math.floor
 
+/** Pozadie strán poznámky s PDF. */
+interface PageBackground {
+    /** Nakreslí stranu PDF [pdfPage] na stranu poznámky [page]; [m] = svet -> plátno. */
+    fun drawPage(c: Canvas, note: Note, page: Int, pdfPage: Int, m: Matrix)
+}
+
 /** Kreslí papier a ťahy; spoločné pre obrazovku aj export. */
 class PaperPainter(private val density: Float) {
     val renderer: CanvasStrokeRenderer = CanvasStrokeRenderer.create(forcePathRendering)
@@ -43,10 +49,11 @@ class PaperPainter(private val density: Float) {
         visible: RectF,
         withPaper: Boolean = true,
         desk: Int = DESK,
+        background: PageBackground? = null,
     ) {
         if (note.paged) {
             c.drawColor(desk)
-            drawPages(c, note, worldToScreen, visible, withPaper, desk != Color.WHITE)
+            drawPages(c, note, worldToScreen, visible, withPaper, desk != Color.WHITE, background)
         } else {
             c.drawColor(Color.WHITE)
             if (withPaper) drawPaper(c, note.paper, worldToScreen, visible, 0f, 0f)
@@ -62,7 +69,7 @@ class PaperPainter(private val density: Float) {
         c.restore()
     }
 
-    private fun drawPages(c: Canvas, note: Note, m: Matrix, v: RectF, withPaper: Boolean, border: Boolean) {
+    private fun drawPages(c: Canvas, note: Note, m: Matrix, v: RectF, withPaper: Boolean, border: Boolean, background: PageBackground?) {
         val first = note.pageAt(v.top)
         val last = note.pageAt(v.bottom)
         val r = RectF()
@@ -73,7 +80,13 @@ class PaperPainter(private val density: Float) {
             if (!pv.setIntersect(r, v)) continue
             m.mapRect(r)
             c.drawRect(r, pagePaint)
-            if (withPaper) {
+            val pdfPage = note.pdfPageOf(i)
+            if (pdfPage != Note.NO_PDF_PAGE) {
+                c.save()
+                c.clipRect(r)
+                background?.drawPage(c, note, i, pdfPage, m)
+                c.restore()
+            } else if (withPaper) {
                 c.save()
                 c.clipRect(r)
                 drawPaper(c, note.paper, m, pv, b.minX, b.minY)

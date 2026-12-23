@@ -1,6 +1,7 @@
 package sk.peropoznamky.sync
 
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -11,8 +12,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import sk.peropoznamky.model.Note
+import sk.peropoznamky.model.NotePdf
 import sk.peropoznamky.model.NoteRepository
 import sk.peropoznamky.model.NoteSerializer
+import sk.peropoznamky.model.PageFormat
 import sk.peropoznamky.model.emptyNote
 import java.io.File
 import java.io.IOException
@@ -231,5 +234,23 @@ class SyncEngineTest {
     @Test(expected = IOException::class) fun unreadableFolderIsNotTreatedAsEmpty() {
         a.notes.deleteRecursively()
         a.sync()
+    }
+
+    /** Poznámka s PDF sa odošle, aj keď v nej ešte nič nie je napísané, a kópia pri konflikte PDF nestratí. */
+    @Test fun pdfSurvivesSyncAndConflict() {
+        val pdf = NotePdf(ByteArray(100) { it.toByte() })
+        val n = a.repo.createFromPdf("PDF", 1000L, pdf, listOf(4, 6), PageFormat.A4, 10f)
+        a.repo.save(n)
+        a.sync(); b.sync()
+        assertEquals(listOf(4, 6), b.repo.load(n.id)!!.pdfPages)
+
+        for ((d, title) in listOf(a to "Z A", b to "Z B")) d.repo.save(d.repo.load(n.id)!!.also { it.title = title })
+        a.sync(); b.sync()
+        val copies = b.repo.list().filter { it.title.startsWith("Z ") }.map { b.repo.load(it.id)!! }
+        assertEquals(2, copies.size)
+        for (c in copies) {
+            assertArrayEquals(pdf.bytes, c.pdf!!.bytes)
+            assertEquals(listOf(4, 6), c.pdfPages)
+        }
     }
 }

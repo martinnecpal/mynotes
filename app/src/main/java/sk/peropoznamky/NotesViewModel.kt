@@ -1,6 +1,7 @@
 package sk.peropoznamky
 
 import android.app.Application
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,9 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
     var revision by mutableIntStateOf(0)
         private set
     var error by mutableStateOf<String?>(null)
+    /** PDF, z ktorého si používateľ práve vyberá strany. */
+    var pdfImport by mutableStateOf<PdfImport?>(null)
+        private set
 
     /** Synchronizácia s Dropboxom; null, ak v tejto verzii nie je zapnutá. */
     val sync: SyncManager? = if (SyncManager.available) SyncManager.get(app) else null
@@ -84,7 +88,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
                     error = "Poznámku sa nepodarilo otvoriť: ${e.message}"
                     null
                 } ?: return@launch
-                editor = NoteEditor(note, onChange = ::onEdited)
+                show(NoteEditor(note, onChange = ::onEdited))
                 revision++
             }
         }
@@ -97,10 +101,62 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
             val title = "Poznámka " + SimpleDateFormat("d. M. yyyy HH:mm", Locale("sk")).format(Date(now))
             val paper = editor?.note?.paper ?: Paper.LINES
             val note = repo.create(title, now, paper, defaultFormat, devicePxPerMm)
-            editor = NoteEditor(note, onChange = ::onEdited)
+            show(NoteEditor(note, onChange = ::onEdited))
             dirty = true
             saveNow()
             revision++
+        }
+    }
+
+    /** Vymení otvorenú poznámku a uvoľní PDF predchádzajúcej. */
+    private fun show(ed: NoteEditor?) {
+        val old = editor?.note?.pdf
+        editor = ed
+        if (old !== ed?.note?.pdf) PdfSource.close(old)
+    }
+
+    /** Otvorí PDF; pri jednej strane ho hneď importuje, inak ponúkne výber strán. */
+    fun openPdf(uri: Uri) {
+        viewModelScope.launch {
+            val import = try {
+                withContext(Dispatchers.IO) { PdfImport.open(getApplication(), uri) }
+            } catch (e: Exception) {
+                error = "PDF sa nepodarilo importovať: ${e.message}"
+                return@launch
+            }
+            cancelImport()
+            pdfImport = import
+            if (import.doc.pageCount == 1) importPages(setOf(0))
+        }
+    }
+
+    fun cancelImport() {
+        val import = pdfImport ?: return
+        pdfImport = null
+        // Zatvorenie čaká na práve kreslenú miniatúru, preto nie na hlavnom vlákne.
+        viewModelScope.launch(Dispatchers.IO + NonCancellable) { import.close() }
+    }
+
+    /** Vytvorí novú poznámku z vybratých strán (číslovaných od 0). */
+    fun importPages(pages: Set<Int>) {
+        val import = pdfImport ?: return
+        if (pages.isEmpty()) return
+        pdfImport = null
+        viewModelScope.launch {
+            saveNow()
+            val sorted = pages.sorted()
+            val size = try {
+                withContext(Dispatchers.IO) { import.use { it.doc.size(sorted.first()) } }
+            } catch (e: Exception) {
+                error = "PDF sa nepodarilo importovať: ${e.message}"
+                return@launch
+            }
+            val format = PageFormat.ofPoints(size.first.toFloat(), size.second.toFloat())
+            val note = repo.createFromPdf(import.title, System.currentTimeMillis(), import.pdf, sorted, format, devicePxPerMm)
+            show(NoteEditor(note, onChange = ::onEdited))
+            dirty = true
+            revision++
+            saveNow()
         }
     }
 
@@ -111,7 +167,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
             saveLock.withLock {
                 dirty = false
                 withContext(Dispatchers.IO) { repo.delete(id) }
-                editor = null
+                show(null)
             }
             openFirst()
             sync?.request()
@@ -132,7 +188,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
             if (ed != null && (dirty || ed.isErasing || isDrawing())) return@withLock false
             if (!commit()) return@withLock false
             if (ed != null) {
-                editor = note?.let { NoteEditor(it, onChange = ::onEdited) }
+                show(note?.let { NoteEditor(it, onChange = ::onEdited) })
                 closed = note == null
                 revision++
             }
@@ -151,6 +207,8 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
 
     override fun onCleared() {
         if (sync?.host === this) sync.host = null
+        PdfSource.close(editor?.note?.pdf)
+        pdfImport?.close()
     }
 
     /** Zmení veľkosť strany aktuálnej poznámky a zapamätá si ju pre nové poznámky. */

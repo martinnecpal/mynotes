@@ -83,6 +83,15 @@ class NoteRepository(private val dir: File) {
         format, if (format.isInfinite) 0f else pxPerMm, 1,
     )
 
+    /** Nová poznámka, ktorej strany majú na pozadí strany [pages] (od 0) z [pdf]. */
+    fun createFromPdf(title: String, now: Long, pdf: NotePdf, pages: List<Int>, format: PageFormat, pxPerMm: Float): Note {
+        require(pages.isNotEmpty())
+        return Note(
+            UUID.randomUUID().toString(), title, now, now, Paper.BLANK, mutableListOf(),
+            format, pxPerMm, pages.size, pdf, pages,
+        )
+    }
+
     companion object {
         const val EXT = ".ppn"
         private val NAME = Regex("([A-Za-z0-9-]+)\\.ppn")
