@@ -7,23 +7,63 @@ import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/** Poznámky ako súbory <id>.ppn v jednom priečinku. */
+/** Poznámky ako súbory <id>.ppn; poznámky projektu sú v podpriečinku s jeho názvom. [Project.key] = cesta bez prípony. */
 class NoteRepository(private val dir: File) {
     init { dir.mkdirs() }
 
     private class Hashed(val modified: Long, val length: Long, val hash: String)
     private val hashes = ConcurrentHashMap<String, Hashed>()
 
-    fun file(id: String) = File(dir, "$id$EXT")
+    fun file(key: String) = File(dir, "$key$EXT")
+
+    /** Názvy projektov (aj prázdnych). */
+    fun projects(): Set<String> = children().filter { Project.isValid(it.name) && it.isDirectory }.map { it.name }.toSet()
+
+    /** Chyba čítania priečinka nesmie vyzerať ako „žiadne poznámky“. */
+    private fun children(): Array<File> = dir.listFiles() ?: throw IOException("Priečinok s poznámkami sa nedá prečítať")
+
+    private fun namesIn(project: String): List<String> {
+        val d = File(dir, project)
+        return d.list()?.toList() ?: if (d.exists()) throw IOException("Projekt sa nedá prečítať") else emptyList()
+    }
+
+    fun createProject(name: String) {
+        require(Project.isValid(name))
+        val d = File(dir, name)
+        if (!d.isDirectory && !d.mkdirs()) throw IOException("Projekt sa nepodarilo vytvoriť")
+    }
+
+    /** Zmaže projekt aj so všetkými poznámkami. */
+    fun deleteProject(name: String) {
+        require(Project.isValid(name))
+        if (!File(dir, name).deleteRecursively()) throw IOException("Projekt sa nepodarilo celý zmazať")
+    }
+
+    /** Zmaže projekt, len ak v ňom nie je žiadna poznámka. */
+    fun deleteProjectIfEmpty(name: String): Boolean {
+        if (namesIn(name).any { it.endsWith(EXT) }) return false
+        deleteProject(name)
+        return true
+    }
+
+    /** Presunie poznámku do projektu [to] (musí existovať). */
+    fun move(key: String, to: String) {
+        val target = file(Project.key(to, Project.idOfKey(key)))
+        if (target.exists()) throw IOException("poznámka tam už je")
+        if (!file(key).renameTo(target)) throw IOException("súbor sa nedá presunúť")
+    }
 
     fun list(): List<NoteMeta> =
-        (dir.listFiles { f -> f.name.endsWith(EXT) } ?: emptyArray())
-            .mapNotNull { f -> runCatching { f.inputStream().use(NoteSerializer::readMeta) }.getOrNull() }
+        ids().mapNotNull { key ->
+            runCatching { file(key).inputStream().use(NoteSerializer::readMeta) }.getOrNull()?.copy(project = Project.ofKey(key))
+        }
             .sortedByDescending { it.modified }
 
-    /** Id všetkých súborov vrátane nečitateľných. Chyba čítania priečinka nesmie vyzerať ako „žiadne poznámky“. */
-    fun ids(): Set<String> =
-        (dir.list() ?: throw IOException("Priečinok s poznámkami sa nedá prečítať")).mapNotNull(::idOf).toSet()
+    /** Kľúče všetkých súborov vrátane nečitateľných. */
+    fun ids(): Set<String> {
+        val root = children().mapNotNull { idOf(it.name) }
+        return (root + projects().flatMap { p -> namesIn(p).mapNotNull(::idOf).map { Project.key(p, it) } }).toSet()
+    }
 
     fun readBytes(id: String): ByteArray? = file(id).takeIf { it.exists() }?.readBytes()
 
@@ -41,7 +81,8 @@ class NoteRepository(private val dir: File) {
 
     /** Pripraví stiahnutý obsah vedľa poznámky; nahradí ju až premenovanie. */
     fun stage(id: String, bytes: ByteArray): File {
-        val tmp = File(dir, "$id$EXT.sync")
+        val tmp = File(file(id).path + ".sync")
+        tmp.parentFile?.mkdirs()
         tmp.outputStream().use { out ->
             out.write(bytes)
             out.fd.sync()
@@ -52,19 +93,21 @@ class NoteRepository(private val dir: File) {
     fun load(id: String): Note? {
         val f = file(id)
         if (!f.exists()) return null
-        return f.inputStream().use(NoteSerializer::read)
+        return f.inputStream().use(NoteSerializer::read).also { it.project = Project.ofKey(id) }
     }
 
     /** Zapíše do dočasného súboru a premenuje, aby pri páde nevznikol polovičný súbor. */
     fun save(note: Note) {
-        val tmp = File(dir, "${note.id}$EXT.tmp")
+        val target = file(note.key)
+        val tmp = File(target.path + ".tmp")
+        tmp.parentFile?.mkdirs()
         tmp.outputStream().use { out ->
             NoteSerializer.write(note, out)
             out.fd.sync()
         }
-        if (!tmp.renameTo(file(note.id))) {
-            file(note.id).delete()
-            if (!tmp.renameTo(file(note.id))) throw java.io.IOException("Uloženie zlyhalo")
+        if (!tmp.renameTo(target)) {
+            target.delete()
+            if (!tmp.renameTo(target)) throw java.io.IOException("Uloženie zlyhalo")
         }
     }
 

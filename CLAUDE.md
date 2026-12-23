@@ -5,7 +5,7 @@ Cieľové zariadenie: **Samsung Galaxy Tab S11 Ultra** (Android 16, 14,6", S Pen
 Používa sa aj na telefóne s perom (pozri úskalia Ink).
 Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit správy píš po slovensky.
 
-## Stav a funkcie (verzia 0.7)
+## Stav a funkcie (verzia 0.8)
 
 - Zoznam poznámok vľavo (skrývateľný ☰), dole náhľad celej poznámky (minimapa) s obdĺžnikom
   viditeľnej časti; ťuknutie/ťahanie v náhľade presunie plátno.
@@ -17,6 +17,7 @@ Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit spr
 - Veľkosť strany (A5, A4, A3, Letter, vlastná v mm, na výšku/šírku) alebo „Bez strán“ (nekonečné plátno,
   tak sa otvárajú poznámky zo starších verzií). Strany sú pod sebou; ponuka „Strana x / n“ pridá, vloží, zmaže stranu.
   Naposledy zvolená veľkosť je predvolená pre nové poznámky.
+- Projekty: ponuka nad zoznamom poznámok (otvoriť, vytvoriť, zmazať aj s poznámkami); presun poznámky v ponuke ⋮.
 - Import PDF (ponuka ⋮) s výberom strán: vznikne nová poznámka so stranami PDF na pozadí (podrobnosti nižšie).
 - Automatické ukladanie, export do PDF (pri stranách 1 strana = 1 strana PDF v zvolenej veľkosti; bez strán skutočná
   veľkosť delená na A4) a PNG.
@@ -36,7 +37,8 @@ app/src/main/java/sk/peropoznamky/
     NoteSerializer.kt binárny formát .ppn (MAGIC "PPN1", VERSION 3; v1 = bez strán, v3 = s PDF)
     NotePdf.kt        importované PDF v poznámke
     PageRanges.kt     výber strán „1-3, 5“
-    NoteRepository.kt súbory filesDir/notes/<uuid>.ppn, atomický zápis cez .tmp + rename
+    Project.kt        názov projektu a kľúč poznámky („id“ alebo „projekt/id“)
+    NoteRepository.kt súbory filesDir/notes/[projekt/]<uuid>.ppn, atomický zápis cez .tmp + rename
   InkBridge.kt      StrokeData <-> androidx.ink Stroke (medzipamäť v StrokeData.renderCache)
   NoteCanvasView.kt plátno: spodná vrstva (papier + hotové ťahy) + InProgressStrokesView; dotyky, zoom, guma
   MiniMapView.kt    náhľad poznámky (bitmapová medzipamäť, obnovuje sa pri zmene revision)
@@ -61,6 +63,7 @@ app/src/main/java/sk/peropoznamky/
   ui/SyncUi.kt      riadok stavu v zozname, dialógy pripojenia
   ui/App.kt         Compose UI (zoznam, lišty, dialógy); plátno a náhľad cez AndroidView
   ui/PageDialogs.kt dialóg veľkosti strany
+  ui/ProjectUi.kt   ponuka projektov, nový projekt, presun poznámky
   ui/PdfImportDialog.kt výber strán pri importe
   ui/Icons.kt       vlastná ikona gumy
 app/src/test/...    JVM unit testy modelu
@@ -90,6 +93,10 @@ Zásady:
   v CI zo Secret `DROPBOX_APP_KEY` (bez neho zostavenie zlyhá).
 - Dropbox aplikácia typu *App folder*, oprávnenia `files.metadata.read`, `files.content.read`, `files.content.write`.
   Ostrá verzia ukladá do koreňa priečinka aplikácie, DEBUG do `/debug` (`BuildConfig.DROPBOX_FOLDER`).
+- Projekt = priečinok v tablete aj v Dropboxe; v `.ppn` zapísaný nie je. Synchronizácia pracuje s kľúčom
+  „projekt/id“, presun poznámky je teda zmazanie a nová poznámka. Priečinok sa maže, až keď je prázdny.
+  Názov `debug` je vyhradený (testovacie poznámky DEBUG verzie v koreni).
+- Aplikácie 0.7 a staršie podpriečinky nevidia, poznámky v projektoch im zmiznú.
 - Zmena má prednosť pred zmazaním; pri zmene na oboch stranách ostane miestna verzia a druhá sa uloží ako kópia.
 - Nedotknutá poznámka (`Note.untouched`) sa nenahráva, kým v Dropboxe ostáva iná; prázdny Dropbox sa berie ako stratený
   priečinok a poznámky sa nahrajú znova.

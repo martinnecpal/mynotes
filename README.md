@@ -25,6 +25,8 @@ Staršia verzia sa aktualizuje rovnako ako pri prvej inštalácii.
 | Nájsť, čo je napísané | ikona „celý obsah“ hore, alebo náhľad dole v ľavom paneli (ťukni / ťahaj) |
 | Pôvodná veľkosť | tlačidlo „100 %“ |
 | Kresliť prstom | ikona ruky na lište |
+| Projekty | ťukni na názov nad zoznamom poznámok: otvoriť, vytvoriť alebo zmazať projekt (aj s poznámkami) |
+| Presunúť poznámku | menu ⋮ › Presunúť do projektu |
 | Písať do PDF | menu ⋮ › Importovať PDF, vyber strany (najviac 32 MB); vznikne nová poznámka |
 | Export | menu ⋮ › PDF alebo PNG |
 
@@ -41,7 +43,8 @@ vidí v Dropboxe iba svoj priečinok.
 
 - Ak upravíš tú istú poznámku na dvoch zariadeniach naraz, ostanú obe verzie (jedna ako „kópia z iného zariadenia“).
 - Pod stavom synchronizácie vidno miesto v celom Dropboxe: zelená je obsadené, modrá voľné.
-- Zmazanie poznámky sa prenesie na všetky zariadenia.
+- Každý projekt je v Dropboxe samostatný priečinok, poznámky bez projektu sú mimo nich.
+- Zmazanie poznámky alebo projektu sa prenesie na všetky zariadenia.
 - So šetričom batérie sa posledná zmena môže odoslať až pri ďalšom otvorení aplikácie.
 
 ## Vývoj
