@@ -15,6 +15,8 @@ Pri prvej aktualizácii treba raz povoliť inštaláciu z tejto aplikácie. Skon
 Ak sa ozve Play Protect, rozbaľ podrobnosti a zvoľ „Aj tak nainštalovať“.
 Staršia verzia sa aktualizuje rovnako ako pri prvej inštalácii.
 
+Čo aplikácia ukladá, kam sa pripája a ako údaje zmazať: [Súkromie](SUKROMIE.md).
+
 ## Ovládanie
 
 | Čo | Ako |
