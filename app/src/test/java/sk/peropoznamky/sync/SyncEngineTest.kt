@@ -153,6 +153,18 @@ class SyncEngineTest {
         assertEquals(2, remote.files.size)
     }
 
+    @Test fun reconnectAfterDisconnectLosesNothing() {
+        a.save("n1", "jedna"); a.save("n2", "dva"); a.sync()
+        a.state.clear() // odpojenie zabudne účet aj stav
+        a.save("n1", "jedna upravená")
+        a.save("n3", "tri")
+        b.sync(); b.save("n2", "dva z iného zariadenia"); b.sync()
+        a.sync(); b.sync()
+        val all = setOf("prvá", "stála", "jedna", "jedna upravená", "dva", "dva z iného zariadenia", "tri")
+        assertEquals(all, a.titles().map { it.removeSuffix(SyncEngine.COPY_SUFFIX) }.toSet())
+        assertEquals(a.titles(), b.titles())
+    }
+
     /** Súbor s nezmyselným počtom ťahov zhodil aplikáciu pri každej synchronizácii (#28). */
     @Test fun corruptRemoteNoteDoesNotStopSync() {
         val bad = NoteSerializer.toBytes(emptyNote("zla")).also { b -> for (i in b.size - 4 until b.size) b[i] = if (i == b.size - 4) 127 else -1 }

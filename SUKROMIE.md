@@ -1,6 +1,6 @@
 # Súkromie v aplikácii Pero Poznámky
 
-Platí pre aplikáciu od verzie 0.11. Posledná zmena: 24. 12. 2026.
+Platí pre aplikáciu od verzie 0.11.1. Posledná zmena: 24. 12. 2026.
 
 **V skratke:** Poznámky sú v tvojom zariadení a do tvojho Dropboxu idú, iba ak ho pripojíš. Autor aplikácie
 nemá vlastný server a k tvojim poznámkam sa nedostane. V aplikácii nie sú reklamy, meranie používania
@@ -45,9 +45,10 @@ S údajmi narábajú podľa vlastných pravidiel: [GitHub](https://docs.github.c
 
 ## Ako údaje zmazať
 
-1. **Odpoj Dropbox** na všetkých zariadeniach: ťukni na stav Dropboxu › **Odpojiť**. Ak si vtedy bez internetu, prístup
-   zruš aj na stránke [pripojených aplikácií](https://www.dropbox.com/account/connected_apps). E-mail a číslo účtu
-   ostanú v zariadení až do odinštalovania.
+1. **Odpoj Dropbox** na všetkých zariadeniach: ťukni na stav Dropboxu › **Odpojiť**. Zo zariadenia sa tým zmaže prístup,
+   e-mail aj číslo účtu. Ak si vtedy bez internetu, zruš prístup aj na stránke
+   [pripojených aplikácií](https://www.dropbox.com/account/connected_apps). Zrušenie iba na tejto stránke e-mail
+   a číslo účtu zo zariadenia nezmaže.
 2. **Zmaž priečinok aplikácie v Dropboxe** (v priečinku Aplikácie alebo Apps). Až po odpojení, inak doň aplikácia
    poznámky nahrá znova. Dropbox zmazané súbory ešte nejaký čas uchováva, natrvalo ich odstrániš v jeho časti
    so zmazanými súbormi.

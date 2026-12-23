@@ -121,13 +121,21 @@ class SyncManager private constructor(private val ctx: Context) {
         }
     }
 
-    /** Odpojí zariadenie; poznámky ostanú v zariadení aj v Dropboxe. */
+    /** Odpojí zariadenie a zabudne účet; poznámky ostanú v zariadení aj v Dropboxe. */
     fun disconnect() {
         stopWaiting()
         scope.launch {
             syncLock.withLock {
                 val c = client
-                forget()
+                try {
+                    forget()
+                    account.update { clear() }
+                    email = ""
+                    // Bez čísla účtu sa nedá zistiť, či sa nabudúce pripojí ten istý; porovná sa všetko odznova.
+                    state.clear()
+                } catch (e: IOException) {
+                    Log.w(TAG, "Údaje o účte sa nepodarilo zmazať", e)
+                }
                 try {
                     c?.revoke()
                 } catch (e: IOException) {
@@ -137,6 +145,7 @@ class SyncManager private constructor(private val ctx: Context) {
         }
     }
 
+    /** Zruší pripojenie. Účet si pamätá, aby po vypršaní prístupu synchronizácia plynulo pokračovala. */
     private fun forget() {
         account.update { remove(AccountFile.TOKEN) }
         client = null
