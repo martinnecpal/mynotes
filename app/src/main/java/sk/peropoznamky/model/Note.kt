@@ -3,7 +3,11 @@ package sk.peropoznamky.model
 import kotlin.math.ceil
 import kotlin.math.floor
 
-data class NoteMeta(val id: String, val title: String, val created: Long, val modified: Long, val project: String = Project.NONE) {
+/** [unreadable] = súbor existuje, ale nedá sa prečítať; [modified] je potom dátum súboru. */
+data class NoteMeta(
+    val id: String, val title: String, val created: Long, val modified: Long,
+    val project: String = Project.NONE, val unreadable: Boolean = false,
+) {
     val key get() = Project.key(project, id)
 }
 

@@ -66,6 +66,7 @@ class SyncEngineTest {
         val state = SyncState(File(dir, "stav"))
         var gate: LocalGate = DirectGate
         fun sync() = runBlocking { SyncEngine(repo, remote, state, gate).run() }
+        fun restore(id: String) = runBlocking { SyncEngine(repo, remote, state, gate).restore(id) }
         fun push() = runBlocking { SyncEngine(repo, remote, state, gate).pushEdits() }
         fun save(id: String, title: String) = repo.save(note(id).also { it.title = title; it.modified = 2000L })
         private fun note(key: String) = emptyNote(Project.idOfKey(key)).also { it.project = Project.ofKey(key) }
@@ -160,6 +161,30 @@ class SyncEngineTest {
         assertEquals(setOf("zla"), a.sync().problems)
         assertTrue("nová" in a.titles())
         assertArrayEquals(bad, remote.files.getValue("zla").first)
+    }
+
+    @Test fun restoreReplacesUnreadableNote() {
+        b.save("spolocna", "novšia z B")
+        b.sync()
+        File(a.notes, "spolocna.ppn").writeBytes(byteArrayOf(1, 2, 3))
+        assertEquals(SyncEngine.Restore.DONE, a.restore("spolocna"))
+        assertEquals("novšia z B", a.title("spolocna"))
+        assertTrue(a.sync().problems.isEmpty())
+        assertEquals(2, remote.files.size)
+    }
+
+    @Test fun restoreNeverMakesThingsWorse() {
+        // čitateľná poznámka s neodoslanou zmenou sa neprepíše
+        a.save("stala", "neodoslaná")
+        assertEquals(SyncEngine.Restore.DONE, a.restore("stala"))
+        assertEquals("neodoslaná", a.title("stala"))
+
+        val file = File(a.notes, "spolocna.ppn").also { it.writeBytes(byteArrayOf(1, 2, 3)) }
+        remote.put("spolocna", byteArrayOf(9, 9))
+        assertEquals(SyncEngine.Restore.UNREADABLE, a.restore("spolocna"))
+        remote.files.remove("spolocna")
+        assertEquals(SyncEngine.Restore.NOT_FOUND, a.restore("spolocna"))
+        assertArrayEquals(byteArrayOf(1, 2, 3), file.readBytes())
     }
 
     @Test fun unreadableFilesAreLeftAlone() {

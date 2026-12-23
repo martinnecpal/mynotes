@@ -43,6 +43,7 @@ vidí v Dropboxe iba svoj priečinok.
 
 - Ak upravíš tú istú poznámku na dvoch zariadeniach naraz, ostanú obe verzie (jedna ako „kópia z iného zariadenia“).
 - Pod stavom synchronizácie vidno miesto v celom Dropboxe: zelená je obsadené, modrá voľné.
+- Poškodená poznámka ostane v zozname ako **Nečitateľná poznámka**. Ťukni na ňu a zvoľ **Obnoviť z Dropboxu**.
 - Každý projekt je v Dropboxe samostatný priečinok, poznámky bez projektu sú mimo nich.
 - Zmazanie poznámky alebo projektu sa prenesie na všetky zariadenia.
 - So šetričom batérie sa posledná zmena môže odoslať až pri ďalšom otvorení aplikácie.

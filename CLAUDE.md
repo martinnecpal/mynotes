@@ -5,7 +5,7 @@ Cieľové zariadenie: **Samsung Galaxy Tab S11 Ultra** (Android 16, 14,6", S Pen
 Používa sa aj na telefóne s perom (pozri úskalia Ink).
 Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit správy píš po slovensky.
 
-## Stav a funkcie (verzia 0.8)
+## Stav a funkcie (verzia 0.9)
 
 - Zoznam poznámok vľavo (skrývateľný ☰), dole náhľad celej poznámky (minimapa) s obdĺžnikom
   viditeľnej časti; ťuknutie/ťahanie v náhľade presunie plátno.
@@ -22,6 +22,8 @@ Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit spr
 - Automatické ukladanie, export do PDF (pri stranách 1 strana = 1 strana PDF v zvolenej veľkosti; bez strán skutočná
   veľkosť delená na A4) a PNG.
 - Synchronizácia medzi zariadeniami cez Dropbox (podrobnosti nižšie).
+- Nečitateľná poznámka ostáva v zozname (`NoteMeta.unreadable`); po ťuknutí sa ukáže dôvod a obnova z Dropboxu
+  (`SyncEngine.restore`: miestny súbor nahradí, len ak sa vzdialený dá prečítať).
 - „Zavrieť aplikáciu“ v ponuke ⋮: najprv uloží, potom zavrie a odstráni z nedávnych aplikácií.
 - Pri otvorení ponúkne novšiu verziu z GitHubu a nainštaluje ju (podrobnosti nižšie).
 
@@ -65,6 +67,7 @@ app/src/main/java/sk/peropoznamky/
   ui/PageDialogs.kt dialóg veľkosti strany
   ui/ProjectUi.kt   ponuka projektov, nový projekt, presun poznámky
   ui/PdfImportDialog.kt výber strán pri importe
+  ui/UnreadableDialog.kt nečitateľná poznámka a jej obnova
   ui/Icons.kt       vlastná ikona gumy
 app/src/test/...    JVM unit testy modelu
 ```

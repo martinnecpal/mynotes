@@ -158,6 +158,36 @@ class SyncManager private constructor(private val ctx: Context) {
         scope.launch { sync() }
     }
 
+    /** Obnoví nečitateľnú poznámku [key] z Dropboxu. Vráti text chyby alebo null. */
+    suspend fun restore(key: String): String? = withContext(Dispatchers.IO) {
+        syncLock.withLock {
+            val c = client ?: return@withLock "Dropbox nie je pripojený."
+            try {
+                when (SyncEngine(repo, c, state, host ?: DirectGate).restore(key)) {
+                    SyncEngine.Restore.DONE -> null
+                    SyncEngine.Restore.NOT_FOUND -> "V Dropboxe táto poznámka nie je."
+                    SyncEngine.Restore.UNREADABLE -> "Ani verzia v Dropboxe sa nedá prečítať."
+                    SyncEngine.Restore.CHANGED -> "Poznámka sa medzitým zmenila, skús to znova."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DropboxAuthException) {
+                Log.w(TAG, "Prístup zrušený", e)
+                forget()
+                "Dropbox treba znova pripojiť."
+            } catch (e: DropboxException) {
+                Log.w(TAG, "Obnova zlyhala", e)
+                "Dropbox odpovedal chybou ${e.status}."
+            } catch (e: IOException) {
+                Log.w(TAG, "Obnova zlyhala", e)
+                "Obnova sa nepodarila. Skontroluj pripojenie."
+            } catch (e: JSONException) {
+                Log.w(TAG, "Neznáma odpoveď pri obnove", e)
+                "Dropbox poslal neznámu odpoveď."
+            }
+        }.also { syncNow() } // zoznam súborov posunul pozíciu čakania na zmeny, ostatné zmeny treba spracovať
+    }
+
     /** Zistí miesto v Dropboxe, najviac raz za [maxAgeMs]. Pri chybe ostane posledný známy údaj. */
     fun refreshSpace(maxAgeMs: Long = SPACE_DIALOG_MS) {
         val c = client ?: return

@@ -53,11 +53,21 @@ class NoteRepository(private val dir: File) {
         if (!file(key).renameTo(target)) throw IOException("súbor sa nedá presunúť")
     }
 
-    fun list(): List<NoteMeta> =
-        ids().mapNotNull { key ->
-            runCatching { file(key).inputStream().use(NoteSerializer::readMeta) }.getOrNull()?.copy(project = Project.ofKey(key))
+    /** Všetky poznámky od najnovšej, aj nečitateľné, aby nevyzerali ako stratené. */
+    fun list(): List<NoteMeta> = ids().mapNotNull(::meta).sortedByDescending { it.modified }
+
+    private fun meta(key: String): NoteMeta? {
+        val f = file(key)
+        val id = Project.idOfKey(key)
+        val m = try {
+            f.inputStream().use(NoteSerializer::readMeta).takeIf { it.id == id }
+        } catch (e: IOException) {
+            if (!f.exists()) return null // medzitým zmazaná
+            null
         }
-            .sortedByDescending { it.modified }
+        return m?.copy(project = Project.ofKey(key))
+            ?: NoteMeta(id, UNREADABLE_TITLE, 0, f.lastModified(), Project.ofKey(key), unreadable = true)
+    }
 
     /** Kľúče všetkých súborov vrátane nečitateľných. */
     fun ids(): Set<String> {
@@ -93,7 +103,9 @@ class NoteRepository(private val dir: File) {
     fun load(id: String): Note? {
         val f = file(id)
         if (!f.exists()) return null
-        return f.inputStream().use(NoteSerializer::read).also { it.project = Project.ofKey(id) }
+        val note = f.inputStream().use(NoteSerializer::read)
+        if (note.id != Project.idOfKey(id)) throw IOException("Poškodený súbor")
+        return note.also { it.project = Project.ofKey(id) }
     }
 
     /** Zapíše do dočasného súboru a premenuje, aby pri páde nevznikol polovičný súbor. */
@@ -137,6 +149,7 @@ class NoteRepository(private val dir: File) {
 
     companion object {
         const val EXT = ".ppn"
+        const val UNREADABLE_TITLE = "Nečitateľná poznámka"
         private val NAME = Regex("([A-Za-z0-9-]+)\\.ppn")
 
         /** Zápisy z editora a zo synchronizácie sa nesmú prekrývať. */
