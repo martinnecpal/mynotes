@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import sk.peropoznamky.model.Backup
 import sk.peropoznamky.model.Note
 import sk.peropoznamky.model.NoteEditor
 import sk.peropoznamky.model.NoteMeta
@@ -32,6 +33,14 @@ import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+/** Export alebo import všetkých poznámok. */
+sealed interface BackupState {
+    val title: String
+
+    class Running(override val title: String, val progress: String) : BackupState
+    class Finished(override val title: String, val message: String) : BackupState
+}
 
 class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
     // Kôš je mimo zálohy Androidu: tá má hranicu 25 MB a zmazané PDF by z nej vytlačili poznámky.
@@ -79,6 +88,10 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
 
     /** Obsah otvoreného koša; null = kôš je zatvorený. */
     var trash by mutableStateOf<List<TrashedNote>?>(null)
+        private set
+
+    /** Prebiehajúca alebo dokončená záloha; null = okno je zatvorené. */
+    var backup by mutableStateOf<BackupState?>(null)
         private set
 
     /** Synchronizácia s Dropboxom; null, ak v tejto verzii nie je zapnutá. */
@@ -315,6 +328,51 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
             }
             openFirst()
             sync?.request()
+        }
+    }
+
+    fun closeBackup() { backup = null }
+
+    /** Uloží všetky poznámky do súboru [uri] a skontroluje ho. */
+    fun exportAll(uri: Uri) = runBackup("Export všetkých poznámok") { title ->
+        val resolver = getApplication<Application>().contentResolver
+        // „wt“: pri prepísaní staršej, dlhšej zálohy nesmie na konci ostať jej zvyšok.
+        val out = resolver.openOutputStream(uri, "wt") ?: throw IOException("súbor sa nedá vytvoriť")
+        val count = Backup(repo).export(out) { i, n -> backup = BackupState.Running(title, "Ukladá sa ${i + 1} z $n") }
+        backup = BackupState.Running(title, "Kontroluje sa záloha")
+        val found = resolver.openInputStream(uri)?.let(Backup::verify)
+        if (found != count) throw IOException("záloha je neúplná, súbor nepoužívaj")
+        "Záloha je uložená a skontrolovaná. Počet poznámok: $count. Kôš v nej nie je."
+    }
+
+    /** Pridá poznámky zo zálohy [uri]; existujúce neprepíše. */
+    fun importAll(uri: Uri) = runBackup("Import poznámok") { title ->
+        val input = getApplication<Application>().contentResolver.openInputStream(uri) ?: throw IOException("súbor sa nedá otvoriť")
+        val r = Backup(repo).import(input) { backup = BackupState.Running(title, "Spracované poznámky: $it") }
+        listOfNotNull(
+            r.problem?.let { "Import sa nedokončil: $it. Načítalo sa iba toto:" },
+            "Pridané poznámky: ${r.added}",
+            "Už boli v zariadení: ${r.same}",
+            if (r.copies > 0) "Pridané ako kópia, lebo v zariadení je iná verzia: ${r.copies}" else null,
+            if (r.unreadable > 0) "Nečitateľné súbory v zálohe: ${r.unreadable}" else null,
+        ).joinToString("\n")
+    }
+
+    private fun runBackup(title: String, work: (String) -> String) {
+        if (backup is BackupState.Running) return
+        backup = BackupState.Running(title, "Pripravuje sa…")
+        viewModelScope.launch {
+            saveNow()
+            val message = try {
+                if (dirty) throw IOException("otvorenú poznámku sa nepodarilo uložiť")
+                saveLock.withLock { withContext(Dispatchers.IO) { work(title) } }
+            } catch (e: Exception) { // IOException, alebo SecurityException a iné chyby aplikácie so súbormi
+                Log.w("Zaloha", title, e)
+                "Nepodarilo sa: ${e.message}."
+            }
+            refreshList()
+            sync?.request()
+            backup = BackupState.Finished(title, message)
         }
     }
 

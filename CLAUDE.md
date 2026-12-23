@@ -5,7 +5,7 @@ Cieľové zariadenie: **Samsung Galaxy Tab S11 Ultra** (Android 16, 14,6", S Pen
 Používa sa aj na telefóne s perom (pozri úskalia Ink).
 Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit správy píš po slovensky.
 
-## Stav a funkcie (verzia 0.10)
+## Stav a funkcie (verzia 0.11)
 
 - Zoznam poznámok vľavo (skrývateľný ☰), dole náhľad celej poznámky (minimapa) s obdĺžnikom
   viditeľnej časti; ťuknutie/ťahanie v náhľade presunie plátno.
@@ -26,6 +26,8 @@ Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit spr
   (`SyncEngine.restore`: miestny súbor nahradí, len ak sa vzdialený dá prečítať).
 - Kôš (ponuka ⋮): zmazané poznámky 30 dní, aj zo zmazaného projektu a zmazané synchronizáciou. Je v každom zariadení zvlášť
   (`noBackupFilesDir/trash`), nesynchronizuje sa; obnovená poznámka sa nahrá ako nová. Presun do projektu sa do koša nepočíta.
+- Export a import všetkých poznámok (ponuka ⋮): ZIP so súbormi `[projekt/]<id>.ppn`, po zápise sa skontroluje prečítaním.
+  Import nič neprepisuje: rovnakú poznámku vynechá, inú verziu pridá ako kópiu. Kôš v zálohe nie je.
 - „Zavrieť aplikáciu“ v ponuke ⋮: najprv uloží, potom zavrie a odstráni z nedávnych aplikácií.
 - Pri otvorení ponúkne novšiu verziu z GitHubu a nainštaluje ju (podrobnosti nižšie).
 
@@ -41,6 +43,7 @@ app/src/main/java/sk/peropoznamky/
     NoteSerializer.kt binárny formát .ppn (MAGIC "PPN1", VERSION 3; v1 = bez strán, v3 = s PDF)
     NotePdf.kt        importované PDF v poznámke
     PageRanges.kt     výber strán „1-3, 5“
+    Backup.kt         export a import všetkých poznámok (ZIP)
     Trash.kt          kôš zmazaných poznámok
     Project.kt        názov projektu a kľúč poznámky („id“ alebo „projekt/id“)
     NoteRepository.kt súbory filesDir/notes/[projekt/]<uuid>.ppn, atomický zápis cez .tmp + rename
@@ -71,6 +74,7 @@ app/src/main/java/sk/peropoznamky/
   ui/ProjectUi.kt   ponuka projektov, nový projekt, presun poznámky
   ui/PdfImportDialog.kt výber strán pri importe
   ui/TrashDialog.kt kôš
+  ui/BackupDialog.kt priebeh a výsledok zálohy
   ui/UnreadableDialog.kt nečitateľná poznámka a jej obnova
   ui/Icons.kt       vlastná ikona gumy
 app/src/test/...    JVM unit testy modelu

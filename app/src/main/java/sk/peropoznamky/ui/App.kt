@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.BorderColor
 import androidx.compose.material.icons.filled.CropSquare
 import androidx.compose.material.icons.filled.Delete
@@ -52,6 +53,7 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material3.AlertDialog
@@ -168,6 +170,8 @@ private fun MainScreen(vm: NotesViewModel) {
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { export(it, true) }
     val pngLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { export(it, false) }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::openPdf) }
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { it?.let(vm::exportAll) }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::importAll) }
     fun fileName(ext: String) = (editor?.note?.title ?: "poznamka").replace(Regex("[\\\\/:*?\"<>|]"), "_") + ext
 
     Row(Modifier.fillMaxSize().systemBarsPadding()) {
@@ -230,6 +234,9 @@ private fun MainScreen(vm: NotesViewModel) {
                     onMove = { moveOpen = true },
                     onDelete = { deleteOpen = true },
                     onTrash = vm::openTrash,
+                    onExportAll = { backupLauncher.launch("Pero Poznamky ${SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())}.zip") },
+                    // Niektoré úložiská typ ZIP neurčia správne, preto aj všeobecný typ.
+                    onImportAll = { restoreLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
                     onUpdate = vm.update?.let { it::checkNow },
                     onExit = {
                         // najprv uložiť, potom zavrieť a odstrániť z nedávnych aplikácií
@@ -271,6 +278,7 @@ private fun MainScreen(vm: NotesViewModel) {
     }
 
     vm.update?.let { UpdateDialogs(it, vm::saveBeforeUpdate) }
+    vm.backup?.let { BackupDialog(it, vm::closeBackup) }
     vm.trash?.let { TrashDialog(vm, it) }
     vm.unreadable?.let { UnreadableDialog(vm, it) }
     vm.pdfImport?.let { PdfImportDialog(it, onDismiss = vm::cancelImport, onConfirm = vm::importPages) }
@@ -407,7 +415,7 @@ private fun MiniMap(editor: NoteEditor?, revision: Int, canvasView: NoteCanvasVi
 }
 
 @Composable
-private fun MoreMenu(onImport: () -> Unit, onPdf: () -> Unit, onPng: () -> Unit, hasNote: Boolean, onRename: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit, onTrash: () -> Unit, onUpdate: (() -> Unit)?, onExit: () -> Unit) {
+private fun MoreMenu(onImport: () -> Unit, onPdf: () -> Unit, onPng: () -> Unit, hasNote: Boolean, onRename: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit, onTrash: () -> Unit, onExportAll: () -> Unit, onImportAll: () -> Unit, onUpdate: (() -> Unit)?, onExit: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Ďalšie") }
@@ -421,6 +429,9 @@ private fun MoreMenu(onImport: () -> Unit, onPdf: () -> Unit, onPng: () -> Unit,
             DropdownMenuItem(text = { Text("Zmazať poznámku") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, enabled = hasNote, onClick = { open = false; onDelete() })
             HorizontalDivider()
             DropdownMenuItem(text = { Text("Kôš") }, leadingIcon = { Icon(Icons.Filled.RestoreFromTrash, null) }, onClick = { open = false; onTrash() })
+            DropdownMenuItem(text = { Text("Exportovať všetky poznámky") }, leadingIcon = { Icon(Icons.Filled.Archive, null) }, onClick = { open = false; onExportAll() })
+            DropdownMenuItem(text = { Text("Importovať zo zálohy") }, leadingIcon = { Icon(Icons.Filled.Unarchive, null) }, onClick = { open = false; onImportAll() })
+            HorizontalDivider()
             if (onUpdate != null) {
                 DropdownMenuItem(text = { Text("Skontrolovať aktualizáciu") }, leadingIcon = { Icon(Icons.Filled.SystemUpdate, null) }, onClick = { open = false; onUpdate() })
             }

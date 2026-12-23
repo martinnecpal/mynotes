@@ -123,11 +123,13 @@ class NoteRepository(private val dir: File, trashDir: File = File(dir.parentFile
         if (f.exists()) trash.put(f, key, now)
     }
 
+    /** Existujúci projekt s týmto názvom; Dropbox nerozlišuje veľkosť písmen, „Praca“ a „praca“ nesmú byť dva. */
+    fun existingProject(name: String): String = projects().firstOrNull { it.equals(name, ignoreCase = true) } ?: name
+
     /** Vráti poznámku z koša do jej projektu (aj zmazaného) a vráti jej kľúč. */
     fun restore(n: TrashedNote): String {
         if (ids().any { Project.idOfKey(it) == n.meta.id }) throw IOException("poznámka v zozname už je")
-        // Dropbox nerozlišuje veľkosť písmen, „Praca“ a „praca“ nesmú byť dva projekty.
-        val project = projects().firstOrNull { it.equals(n.meta.project, ignoreCase = true) } ?: n.meta.project
+        val project = existingProject(n.meta.project)
         if (project != Project.NONE) createProject(project)
         val key = Project.key(project, n.meta.id)
         if (!n.file.renameTo(file(key))) throw IOException("súbor sa nedá presunúť")
