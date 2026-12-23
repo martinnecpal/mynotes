@@ -152,6 +152,16 @@ class SyncEngineTest {
         assertEquals(2, remote.files.size)
     }
 
+    /** Súbor s nezmyselným počtom ťahov zhodil aplikáciu pri každej synchronizácii (#28). */
+    @Test fun corruptRemoteNoteDoesNotStopSync() {
+        val bad = NoteSerializer.toBytes(emptyNote("zla")).also { b -> for (i in b.size - 4 until b.size) b[i] = if (i == b.size - 4) 127 else -1 }
+        remote.put("zla", bad)
+        remote.put("nova", NoteSerializer.toBytes(emptyNote("nova").also { it.title = "nová" }))
+        assertEquals(setOf("zla"), a.sync().problems)
+        assertTrue("nová" in a.titles())
+        assertArrayEquals(bad, remote.files.getValue("zla").first)
+    }
+
     @Test fun unreadableFilesAreLeftAlone() {
         File(a.notes, "spolocna.ppn").writeBytes(byteArrayOf(1, 2, 3))
         assertEquals(setOf("spolocna"), a.sync().problems)
