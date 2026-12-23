@@ -5,7 +5,7 @@ Cieľové zariadenie: **Samsung Galaxy Tab S11 Ultra** (Android 16, 14,6", S Pen
 Používa sa aj na telefóne s perom (pozri úskalia Ink).
 Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit správy píš po slovensky.
 
-## Stav a funkcie (verzia 0.11)
+## Stav a funkcie (verzia 0.11.1)
 
 - Zoznam poznámok vľavo (skrývateľný ☰), dole náhľad celej poznámky (minimapa) s obdĺžnikom
   viditeľnej časti; ťuknutie/ťahanie v náhľade presunie plátno.
@@ -110,6 +110,8 @@ Zásady:
   „projekt/id“, presun poznámky je teda zmazanie a nová poznámka. Priečinok sa maže, až keď je prázdny.
   Názov `debug` je vyhradený (testovacie poznámky DEBUG verzie v koreni).
 - Aplikácie 0.7 a staršie podpriečinky nevidia, poznámky v projektoch im zmiznú.
+- „Odpojiť“ zmaže prístup, e-mail, číslo účtu aj stav poslednej zhody; po novom pripojení sa porovná všetko odznova. Po vypršaní
+  prístupu (`forget`) účet ostáva, aby synchronizácia pokračovala.
 - Zmena má prednosť pred zmazaním; pri zmene na oboch stranách ostane miestna verzia a druhá sa uloží ako kópia.
 - Nedotknutá poznámka (`Note.untouched`) sa nenahráva, kým v Dropboxe ostáva iná; prázdny Dropbox sa berie ako stratený
   priečinok a poznámky sa nahrajú znova.
