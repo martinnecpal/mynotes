@@ -5,7 +5,7 @@ Cieľové zariadenie: **Samsung Galaxy Tab S11 Ultra** (Android 16, 14,6", S Pen
 Používa sa aj na telefóne s perom (pozri úskalia Ink).
 Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit správy píš po slovensky.
 
-## Stav a funkcie (verzia 0.9)
+## Stav a funkcie (verzia 0.10)
 
 - Zoznam poznámok vľavo (skrývateľný ☰), dole náhľad celej poznámky (minimapa) s obdĺžnikom
   viditeľnej časti; ťuknutie/ťahanie v náhľade presunie plátno.
@@ -17,13 +17,15 @@ Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit spr
 - Veľkosť strany (A5, A4, A3, Letter, vlastná v mm, na výšku/šírku) alebo „Bez strán“ (nekonečné plátno,
   tak sa otvárajú poznámky zo starších verzií). Strany sú pod sebou; ponuka „Strana x / n“ pridá, vloží, zmaže stranu.
   Naposledy zvolená veľkosť je predvolená pre nové poznámky.
-- Projekty: ponuka nad zoznamom poznámok (otvoriť, vytvoriť, zmazať aj s poznámkami); presun poznámky v ponuke ⋮.
+- Projekty: ponuka nad zoznamom poznámok (otvoriť, vytvoriť, zmazať, poznámky idú do koša); presun poznámky v ponuke ⋮.
 - Import PDF (ponuka ⋮) s výberom strán: vznikne nová poznámka so stranami PDF na pozadí (podrobnosti nižšie).
 - Automatické ukladanie, export do PDF (pri stranách 1 strana = 1 strana PDF v zvolenej veľkosti; bez strán skutočná
   veľkosť delená na A4) a PNG.
 - Synchronizácia medzi zariadeniami cez Dropbox (podrobnosti nižšie).
 - Nečitateľná poznámka ostáva v zozname (`NoteMeta.unreadable`); po ťuknutí sa ukáže dôvod a obnova z Dropboxu
   (`SyncEngine.restore`: miestny súbor nahradí, len ak sa vzdialený dá prečítať).
+- Kôš (ponuka ⋮): zmazané poznámky 30 dní, aj zo zmazaného projektu a zmazané synchronizáciou. Je v každom zariadení zvlášť
+  (`noBackupFilesDir/trash`), nesynchronizuje sa; obnovená poznámka sa nahrá ako nová. Presun do projektu sa do koša nepočíta.
 - „Zavrieť aplikáciu“ v ponuke ⋮: najprv uloží, potom zavrie a odstráni z nedávnych aplikácií.
 - Pri otvorení ponúkne novšiu verziu z GitHubu a nainštaluje ju (podrobnosti nižšie).
 
@@ -39,6 +41,7 @@ app/src/main/java/sk/peropoznamky/
     NoteSerializer.kt binárny formát .ppn (MAGIC "PPN1", VERSION 3; v1 = bez strán, v3 = s PDF)
     NotePdf.kt        importované PDF v poznámke
     PageRanges.kt     výber strán „1-3, 5“
+    Trash.kt          kôš zmazaných poznámok
     Project.kt        názov projektu a kľúč poznámky („id“ alebo „projekt/id“)
     NoteRepository.kt súbory filesDir/notes/[projekt/]<uuid>.ppn, atomický zápis cez .tmp + rename
   InkBridge.kt      StrokeData <-> androidx.ink Stroke (medzipamäť v StrokeData.renderCache)
@@ -67,6 +70,7 @@ app/src/main/java/sk/peropoznamky/
   ui/PageDialogs.kt dialóg veľkosti strany
   ui/ProjectUi.kt   ponuka projektov, nový projekt, presun poznámky
   ui/PdfImportDialog.kt výber strán pri importe
+  ui/TrashDialog.kt kôš
   ui/UnreadableDialog.kt nečitateľná poznámka a jej obnova
   ui/Icons.kt       vlastná ikona gumy
 app/src/test/...    JVM unit testy modelu

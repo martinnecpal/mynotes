@@ -24,7 +24,7 @@ android {
         // GitHub Actions dosadí rastúce číslo (-PversionCode), aby sa každé zostavenie
         // dalo nainštalovať cez predchádzajúce. Lokálne zostavenia majú 2.
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 2
-        versionName = "0.9"
+        versionName = "0.10"
         buildConfigField("String", "DROPBOX_APP_KEY", "\"$dropboxAppKey\"")
         // Priečinok v Dropboxe; prázdny = koreň priečinka aplikácie.
         buildConfigField("String", "DROPBOX_FOLDER", "\"\"")
