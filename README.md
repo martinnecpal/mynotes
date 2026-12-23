@@ -40,6 +40,7 @@ To isté urob na každom zariadení s rovnakým účtom, ďalej sa poznámky syn
 vidí v Dropboxe iba svoj priečinok.
 
 - Ak upravíš tú istú poznámku na dvoch zariadeniach naraz, ostanú obe verzie (jedna ako „kópia z iného zariadenia“).
+- Pod stavom synchronizácie vidno miesto v celom Dropboxe: zelená je obsadené, modrá voľné.
 - Zmazanie poznámky sa prenesie na všetky zariadenia.
 - So šetričom batérie sa posledná zmena môže odoslať až pri ďalšom otvorení aplikácie.
 

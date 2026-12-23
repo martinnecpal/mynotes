@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 import sk.peropoznamky.BuildConfig
 import sk.peropoznamky.model.NoteRepository
 import java.io.File
@@ -62,6 +63,10 @@ class SyncManager private constructor(private val ctx: Context) {
         private set
     var email by mutableStateOf(account.email)
         private set
+    /** Miesto v Dropboxe; null, kým ho nepoznáme. */
+    var space by mutableStateOf<SpaceUsage?>(null)
+        private set
+    @Volatile private var spaceTime = 0L
 
     init {
         scope.launch {
@@ -100,6 +105,8 @@ class SyncManager private constructor(private val ctx: Context) {
                     remove(AccountFile.VERIFIER)
                 }
                 client = c
+                space = null
+                spaceTime = 0
                 email = mail
                 status = SyncStatus.Waiting
             }
@@ -133,6 +140,8 @@ class SyncManager private constructor(private val ctx: Context) {
     private fun forget() {
         account.update { remove(AccountFile.TOKEN) }
         client = null
+        space = null
+        spaceTime = 0
         jobs.cancel(JOB_ONCE)
         jobs.cancel(JOB_PERIODIC)
         status = SyncStatus.Disconnected
@@ -147,6 +156,24 @@ class SyncManager private constructor(private val ctx: Context) {
     /** Úplná synchronizácia na pokyn používateľa, bez čakania. */
     fun syncNow() {
         scope.launch { sync() }
+    }
+
+    /** Zistí miesto v Dropboxe, najviac raz za [maxAgeMs]. Pri chybe ostane posledný známy údaj. */
+    fun refreshSpace(maxAgeMs: Long = SPACE_DIALOG_MS) {
+        val c = client ?: return
+        val now = System.currentTimeMillis()
+        if (now - spaceTime < maxAgeMs) return
+        spaceTime = now
+        scope.launch {
+            try {
+                val s = c.spaceUsage()
+                if (client === c) space = s
+            } catch (e: IOException) {
+                Log.w(TAG, "Miesto v Dropboxe sa nepodarilo zistiť", e)
+            } catch (e: JSONException) {
+                Log.w(TAG, "Neznáma odpoveď o mieste v Dropboxe", e)
+            }
+        }
     }
 
     /** Kým je aplikácia na obrazovke, zmeny z iných zariadení prichádzajú priebežne. */
@@ -255,6 +282,7 @@ class SyncManager private constructor(private val ctx: Context) {
                 false
             } finally {
                 if (!done) unsent = true
+                else if (host != null) refreshSpace(SPACE_SYNC_MS)
             }
         }
     }
@@ -296,6 +324,8 @@ class SyncManager private constructor(private val ctx: Context) {
         private const val PERIOD_MS = 60 * 60 * 1000L
         private const val MIN_INTERVAL_MS = 60_000L
         private const val RETRY_S = 30
+        private const val SPACE_SYNC_MS = 10 * 60_000L
+        private const val SPACE_DIALOG_MS = 10_000L
 
         /** Bez app key je synchronizácia vypnutá a v UI sa nezobrazí. */
         val available get() = APP_KEY.isNotEmpty()

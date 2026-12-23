@@ -5,7 +5,7 @@ Cieľové zariadenie: **Samsung Galaxy Tab S11 Ultra** (Android 16, 14,6", S Pen
 Používa sa aj na telefóne s perom (pozri úskalia Ink).
 Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit správy píš po slovensky.
 
-## Stav a funkcie (verzia 0.6)
+## Stav a funkcie (verzia 0.7)
 
 - Zoznam poznámok vľavo (skrývateľný ☰), dole náhľad celej poznámky (minimapa) s obdĺžnikom
   viditeľnej časti; ťuknutie/ťahanie v náhľade presunie plátno.
@@ -95,6 +95,7 @@ Zásady:
   priečinok a poznámky sa nahrajú znova.
 - Šetrenie API: po uložení iba `pushEdits` (nahratie bez zoznamu, najviac raz za 60 s, pri odchode hneď); zoznam súborov
   len pri spustení, keď longpoll (5 min) ohlási zmenu, pri konflikte / novej / zmazanej poznámke a raz za hodinu.
+- Miesto v Dropboxe (`SpaceUsage`, celý účet) sa zisťuje po synchronizácii najviac raz za 10 min a pri otvorení okna Dropbox.
 - Zápisy súborov poznámok idú pod `NoteRepository.lock`; synchronizácia mení súbory iba cez `LocalGate`
   (otvorenú rozpísanú poznámku `NotesViewModel` odmietne vymeniť).
 
