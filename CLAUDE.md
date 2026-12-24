@@ -90,6 +90,8 @@ app/src/test/...    JVM unit testy modelu
 
 Zásady:
 - Model nesmie importovať `android.*` ani `androidx.ink` – kvôli testom na JVM.
+- Prepínač jazyka v aplikácii nie je: riadi sa systémom, od Androidu 13 sa dá zmeniť v nastaveniach systému pre aplikáciu
+  (`res/xml/locales_config.xml`). Nový jazyk doplň aj tam.
 - Texty pre používateľa patria do `strings.xml`, vždy do oboch jazykov, nie do kódu. Model a `PdfImport` hlásia chybu cez
   `ProblemException`, text doplní `userText`. Hlášky do logu ostávajú v kóde po slovensky.
 - Prípony kópií (`COPY_SUFFIX`) sa neprekladajú: sú súčasťou názvu poznámky, ktorý má byť na všetkých zariadeniach rovnaký.
@@ -115,6 +117,10 @@ Zásady:
 
 - Zapnutá, len keď je `BuildConfig.DROPBOX_APP_KEY` neprázdny: lokálne z `local.properties` (`dropbox.appKey=…`),
   v CI zo Secret `DROPBOX_APP_KEY` (bez neho zostavenie zlyhá).
+- Každý používateľ pripája vlastný účet; v APK je spoločný iba kľúč aplikácie. Dropbox aplikácia sa volá Inkuna a je v stave
+  *Development*: najviac 500 účtov, po 50 pripojených sú dva týždne na získanie *Production*. Po schválení sa názov nedá zmeniť.
+- Priečinok aplikácie sa volá `Inkuna`; pri účtoch pripojených pred premenovaním má zrejme ostať pôvodný názov
+  (podľa fóra Dropboxu, neoverené).
 - Dropbox aplikácia typu *App folder*, oprávnenia `files.metadata.read`, `files.content.read`, `files.content.write`.
   Ostrá verzia ukladá do koreňa priečinka aplikácie, DEBUG do `/debug` (`BuildConfig.DROPBOX_FOLDER`).
 - Projekt = priečinok v tablete aj v Dropboxe; v `.ppn` zapísaný nie je. Synchronizácia pracuje s kľúčom
@@ -238,6 +244,8 @@ Iný kľúč = aktualizácia sa nenainštaluje a odinštalovanie zmaže poznámk
 
 ## Možné ďalšie kroky (navrhnuté, nerobené)
 
+- Prihlásenie do Dropboxu bez kopírovania kódu (návrat z prehliadača do aplikácie).
+- „Report a problem“ v ponuke ⋮ (verzia, zariadenie, posledný pád).
 - Náhľad (miniatúra) pri každej poznámke v zozname.
 - Prevod rukopisu na text (ML Kit Digital Ink, offline, podporuje slovenčinu).
 - Vyhľadávanie; presúvanie strán.
