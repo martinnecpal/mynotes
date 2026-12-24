@@ -1,7 +1,6 @@
 package sk.peropoznamky.model
 
 import java.io.File
-import java.io.IOException
 
 /** Poznámka v koši; [meta] má projekt, z ktorého bola zmazaná. */
 class TrashedNote internal constructor(internal val file: File, val meta: NoteMeta, val deleted: Long)
@@ -14,9 +13,9 @@ class Trash(private val dir: File) {
     /** Presunie [source] do koša; pri chybe ostane na mieste. */
     fun put(source: File, key: String, now: Long) {
         val d = File(dir, Project.ofKey(key))
-        if (!d.isDirectory && !d.mkdirs()) throw IOException("kôš sa nedá vytvoriť")
+        if (!d.isDirectory && !d.mkdirs()) throw ProblemException(Problem.TRASH)
         val target = File(d, "${now}_${Project.idOfKey(key)}${NoteRepository.EXT}")
-        if (!source.renameTo(target)) throw IOException("poznámka sa nedá presunúť do koša")
+        if (!source.renameTo(target)) throw ProblemException(Problem.TRASH)
     }
 
     /** Od naposledy zmazanej, aj nečitateľné. */
@@ -32,7 +31,7 @@ class Trash(private val dir: File) {
 
     /** Zmaže natrvalo. */
     fun delete(n: TrashedNote) {
-        if (!n.file.delete() && n.file.exists()) throw IOException("poznámka sa nedá zmazať")
+        if (!n.file.delete() && n.file.exists()) throw ProblemException(Problem.NOTE_DELETE)
         n.file.parentFile?.takeIf { it != dir }?.delete() // iba prázdny priečinok projektu
     }
 

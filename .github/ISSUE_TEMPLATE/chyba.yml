@@ -1,29 +1,37 @@
-name: 🐞 Chyba
-description: Niečo nefunguje, ako má
+name: 🐞 Bug
+description: Something does not work as it should
 labels: [chyba]
 body:
+  - type: markdown
+    attributes:
+      value: "Reports are public. Please check that your text and screenshots contain nothing private. You can also write in Slovak."
   - type: textarea
     id: co
     attributes:
-      label: Čo sa stalo
-      description: Čo si robil a čo sa stalo namiesto toho, čo si čakal.
-      placeholder: "Keď gumujem tlačidlom na pere, zmaže sa aj ťah vedľa…"
+      label: What happened
+      description: What you were doing, and what happened instead of what you expected.
+      placeholder: "When I erase with the button on the pen, the stroke next to it is deleted too…"
     validations:
       required: true
   - type: textarea
     id: kroky
     attributes:
-      label: Ako to zopakovať
+      label: How to reproduce it
       placeholder: |
-        1. Otvor poznámku
+        1. Open a note
         2. …
   - type: textarea
     id: obrazok
     attributes:
-      label: Screenshot alebo video
-      description: Pretiahni sem obrázok (na tablete S Pen › Smart select alebo tlačidlá napájanie + hlasitosť dole).
+      label: Screenshot or video
+      description: Drag the image here (on the tablet use S Pen › Smart select, or the power + volume down buttons).
+  - type: input
+    id: zariadenie
+    attributes:
+      label: Device and Android version
+      placeholder: "Galaxy Tab S9, Android 15"
   - type: input
     id: verzia
     attributes:
-      label: Verzia aplikácie
-      description: Nastavenia › Aplikácie › Pero Poznámky (napr. 0.2, zostavenie 104)
+      label: App version
+      description: "In the app: ⋮ › Check for updates (e.g. 0.12, build 75)"

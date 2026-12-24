@@ -40,15 +40,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import kotlinx.coroutines.launch
+import sk.peropoznamky.R
 import sk.peropoznamky.sync.SpaceUsage
 import sk.peropoznamky.sync.SyncManager
 import sk.peropoznamky.sync.SyncStatus
-import java.text.SimpleDateFormat
+import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 
 /** Riadok so stavom synchronizácie v zozname poznámok; ťuknutie otvorí nastavenie. */
 @Composable
@@ -88,22 +89,23 @@ private fun SpaceBar(space: SpaceUsage) {
         }
         val style = MaterialTheme.typography.bodySmall
         val color = MaterialTheme.colorScheme.onSurfaceVariant
-        Text("Obsadené ${SpaceUsage.format(space.used)} z ${SpaceUsage.format(space.total)}", style = style, color = color)
-        Text("Voľné ${SpaceUsage.format(space.free)}", style = style, color = color)
+        Text(stringResource(R.string.space_used, SpaceUsage.format(space.used), SpaceUsage.format(space.total)), style = style, color = color)
+        Text(stringResource(R.string.space_free, SpaceUsage.format(space.free)), style = style, color = color)
     }
 }
 
 private val SPACE_USED = Color(0xFF2E9E4F)
 private val SPACE_FREE = Color(0xFF2F7DE1)
 
+@Composable
 private fun statusText(s: SyncStatus): String = when (s) {
-    SyncStatus.Disconnected -> "Pripojiť Dropbox"
-    SyncStatus.Waiting -> "Dropbox: čaká"
-    SyncStatus.Running -> "Dropbox: synchronizuje sa…"
+    SyncStatus.Disconnected -> stringResource(R.string.connect_dropbox)
+    SyncStatus.Waiting -> stringResource(R.string.sync_waiting)
+    SyncStatus.Running -> stringResource(R.string.sync_running)
     is SyncStatus.Failed -> s.message
     is SyncStatus.Done -> {
-        val time = SimpleDateFormat("HH:mm", Locale("sk")).format(Date(s.time))
-        if (s.problems == 0) "Dropbox: aktuálne ($time)" else "Dropbox: nečitateľné poznámky: ${s.problems}"
+        val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(s.time))
+        if (s.problems == 0) stringResource(R.string.sync_done, time) else stringResource(R.string.sync_problems, s.problems)
     }
 }
 
@@ -115,14 +117,14 @@ private fun ConnectedDialog(sync: SyncManager, onClose: () -> Unit) {
         title = { Text("Dropbox") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (sync.email.isNotEmpty()) Text("Účet: ${sync.email}")
+                if (sync.email.isNotEmpty()) Text(stringResource(R.string.account, sync.email))
                 Text(statusText(sync.status))
                 sync.space?.let { SpaceBar(it) }
-                Text("Poznámky sa synchronizujú automaticky so všetkými zariadeniami pripojenými k tomuto účtu. Po odpojení ostanú v zariadení aj v Dropboxe.")
+                Text(stringResource(R.string.connected_info))
             }
         },
-        confirmButton = { TextButton(onClick = { sync.syncNow(); onClose() }) { Text("Synchronizovať teraz") } },
-        dismissButton = { TextButton(onClick = { sync.disconnect(); onClose() }) { Text("Odpojiť") } },
+        confirmButton = { TextButton(onClick = { sync.syncNow(); onClose() }) { Text(stringResource(R.string.sync_now)) } },
+        dismissButton = { TextButton(onClick = { sync.disconnect(); onClose() }) { Text(stringResource(R.string.disconnect)) } },
     )
 }
 
@@ -133,22 +135,23 @@ private fun ConnectDialog(sync: SyncManager, onClose: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val noBrowser = stringResource(R.string.no_browser)
     AlertDialog(
         onDismissRequest = { if (!busy) onClose() },
-        title = { Text("Pripojiť Dropbox") },
+        title = { Text(stringResource(R.string.connect_dropbox)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("1. Prihlás sa do Dropboxu, povoľ prístup a skopíruj zobrazený kód.")
+                Text(stringResource(R.string.connect_step_1))
                 FilledTonalButton(onClick = {
                     error = try {
                         ctx.startActivity(Intent(Intent.ACTION_VIEW, sync.beginConnect().toUri()))
                         null
                     } catch (e: ActivityNotFoundException) {
-                        "V zariadení chýba webový prehliadač."
+                        noBrowser
                     }
-                }) { Text("Otvoriť Dropbox") }
-                Text("2. Vlož kód sem:")
-                OutlinedTextField(code, { code = it }, singleLine = true, label = { Text("Kód") }, modifier = Modifier.fillMaxWidth())
+                }) { Text(stringResource(R.string.open_dropbox)) }
+                Text(stringResource(R.string.connect_step_2))
+                OutlinedTextField(code, { code = it }, singleLine = true, label = { Text(stringResource(R.string.code)) }, modifier = Modifier.fillMaxWidth())
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
@@ -160,8 +163,8 @@ private fun ConnectDialog(sync: SyncManager, onClose: () -> Unit) {
                     busy = false
                     if (error == null) onClose()
                 }
-            }) { Text(if (busy) "Pripája sa…" else "Pripojiť") }
+            }) { Text(if (busy) stringResource(R.string.connecting) else stringResource(R.string.connect)) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Zrušiť") } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text(stringResource(R.string.cancel)) } },
     )
 }

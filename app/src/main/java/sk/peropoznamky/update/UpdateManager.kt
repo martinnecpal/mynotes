@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,6 +21,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sk.peropoznamky.BuildConfig
+import sk.peropoznamky.R
+import sk.peropoznamky.userText
 import java.io.IOException
 
 sealed interface UpdateState {
@@ -69,7 +72,7 @@ class UpdateManager private constructor(private val ctx: Context) {
                 state = if (r != null && offer) UpdateState.Available(r) else if (manual) UpdateState.UpToDate else UpdateState.Idle
             } catch (e: IOException) {
                 Log.i(TAG, "Kontrola verzie zlyhala: ${e.message}")
-                if (manual) state = UpdateState.Failed("Novú verziu sa nepodarilo zistiť. Skontroluj pripojenie k internetu.")
+                if (manual) state = UpdateState.Failed(ctx.getString(R.string.update_check_failed))
             }
         }
     }
@@ -99,13 +102,13 @@ class UpdateManager private constructor(private val ctx: Context) {
                 val id = withContext(Dispatchers.IO) { downloadToSession(r) }
                 if (save()) commit(id) else {
                     abandon(id)
-                    state = UpdateState.Failed("Poznámku sa nepodarilo uložiť, aktualizácia sa preto nespustila.")
+                    state = UpdateState.Failed(ctx.getString(R.string.update_not_saved))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) { // IOException zo siete aj zápisu, SecurityException a IllegalStateException od systému
                 Log.w(TAG, "Aktualizácia zlyhala", e)
-                state = UpdateState.Failed("Aktualizácia sa nepodarila: ${e.message}")
+                state = UpdateState.Failed(ctx.getString(R.string.update_failed, e.userText(ctx)))
             }
         }
     }
@@ -162,13 +165,13 @@ class UpdateManager private constructor(private val ctx: Context) {
         when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
-                state = if (confirm != null) UpdateState.Confirm(confirm) else UpdateState.Failed("Systém neotvoril inštaláciu.")
+                state = if (confirm != null) UpdateState.Confirm(confirm) else UpdateState.Failed(ctx.getString(R.string.update_no_installer))
             }
             PackageInstaller.STATUS_SUCCESS -> state = UpdateState.Idle
             else -> {
                 val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 Log.w(TAG, "Inštalácia neprebehla ($status): $detail")
-                state = installError(status, detail)?.let { UpdateState.Failed(it) } ?: UpdateState.Idle
+                state = installError(status, detail)?.let { UpdateState.Failed(ctx.getString(it, detail.orEmpty())) } ?: UpdateState.Idle
             }
         }
     }
@@ -189,16 +192,15 @@ class UpdateManager private constructor(private val ctx: Context) {
     }
 }
 
-/** Vysvetlenie neúspešnej inštalácie; null, ak ju používateľ sám zrušil. */
-internal fun installError(status: Int, detail: String?): String? = when (status) {
+/** Text vysvetľujúci neúspešnú inštaláciu (doplní sa doň [detail]); null, ak ju používateľ sám zrušil. */
+@StringRes
+internal fun installError(status: Int, detail: String?): Int? = when (status) {
     // Zamietnutie kontrolou (Play Protect) má rovnaký stav ako zrušenie používateľom, líši sa iba textom.
-    PackageInstaller.STATUS_FAILURE_ABORTED -> if ("VERIFICATION" !in detail.orEmpty()) null else
-        "Inštaláciu zastavila kontrola aplikácií Google Play Protect. Skús to znova cez ⋮ › Skontrolovať aktualizáciu " +
-            "a v jej okne rozbaľ podrobnosti a zvoľ „Aj tak nainštalovať“. Aplikáciu neodinštaluj, prišiel by si o poznámky."
-    PackageInstaller.STATUS_FAILURE_CONFLICT -> "Nová verzia má iný podpis, nedá sa nainštalovať. Aplikáciu neodinštaluj, prišiel by si o poznámky."
-    PackageInstaller.STATUS_FAILURE_STORAGE -> "Na aktualizáciu nie je dosť miesta."
-    PackageInstaller.STATUS_FAILURE_BLOCKED -> "Inštaláciu zablokovalo zariadenie."
-    else -> "Inštalácia zlyhala: $detail"
+    PackageInstaller.STATUS_FAILURE_ABORTED -> if ("VERIFICATION" in detail.orEmpty()) R.string.install_play_protect else null
+    PackageInstaller.STATUS_FAILURE_CONFLICT -> R.string.install_conflict
+    PackageInstaller.STATUS_FAILURE_STORAGE -> R.string.install_storage
+    PackageInstaller.STATUS_FAILURE_BLOCKED -> R.string.install_blocked
+    else -> R.string.install_failed
 }
 
 /** Výsledok inštalácie od systému. */

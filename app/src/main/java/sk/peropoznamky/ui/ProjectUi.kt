@@ -33,14 +33,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import sk.peropoznamky.NotesViewModel
+import sk.peropoznamky.R
 import sk.peropoznamky.model.Project
 import sk.peropoznamky.model.Trash
 
-private fun label(project: String) = if (project == Project.NONE) "Bez projektu" else project
+@Composable
+private fun label(project: String) = if (project == Project.NONE) stringResource(R.string.no_project) else project
 
 /** Názov otvoreného projektu; ťuknutie ponúkne ostatné projekty, nový projekt a zmazanie. */
 @Composable
@@ -57,7 +60,7 @@ fun ProjectMenu(vm: NotesViewModel, modifier: Modifier = Modifier) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            Icon(Icons.Filled.ArrowDropDown, "Vybrať projekt")
+            Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.choose_project))
         }
         DropdownMenu(open, onDismissRequest = { open = false }) {
             for (p in listOf(Project.NONE) + vm.projects) {
@@ -74,13 +77,13 @@ fun ProjectMenu(vm: NotesViewModel, modifier: Modifier = Modifier) {
             }
             HorizontalDivider()
             DropdownMenuItem(
-                text = { Text("Nový projekt") },
+                text = { Text(stringResource(R.string.new_project)) },
                 leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
                 onClick = { open = false; newOpen = true },
             )
             if (vm.project != Project.NONE) {
                 DropdownMenuItem(
-                    text = { Text("Zmazať projekt „${vm.project}“") },
+                    text = { Text(stringResource(R.string.delete_project, vm.project)) },
                     leadingIcon = { Icon(Icons.Filled.Delete, null) },
                     onClick = { open = false; deleteOpen = true },
                 )
@@ -91,15 +94,15 @@ fun ProjectMenu(vm: NotesViewModel, modifier: Modifier = Modifier) {
     if (deleteOpen) {
         AlertDialog(
             onDismissRequest = { deleteOpen = false },
-            title = { Text("Zmazať projekt „${vm.project}“?") },
+            title = { Text(stringResource(R.string.delete_project_question, vm.project)) },
             text = {
                 Text(
-                    "Poznámky v ňom (počet: ${vm.notes.size}) sa presunú do koša. Odtiaľ sa dajú ${Trash.KEEP_DAYS} dní obnoviť." +
-                        if (vm.sync?.connected == true) " Projekt sa zmaže aj v Dropboxe a na ostatných zariadeniach." else "",
+                    stringResource(R.string.delete_project_text, vm.notes.size, Trash.KEEP_DAYS) +
+                        if (vm.sync?.connected == true) " " + stringResource(R.string.delete_project_dropbox) else "",
                 )
             },
-            confirmButton = { TextButton(onClick = { deleteOpen = false; vm.deleteProject() }) { Text("Zmazať") } },
-            dismissButton = { TextButton(onClick = { deleteOpen = false }) { Text("Zrušiť") } },
+            confirmButton = { TextButton(onClick = { deleteOpen = false; vm.deleteProject() }) { Text(stringResource(R.string.delete)) } },
+            dismissButton = { TextButton(onClick = { deleteOpen = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -110,26 +113,26 @@ private fun NewProjectDialog(existing: List<String>, onDismiss: () -> Unit, onCo
     val name = Project.cleanName(text)
     val problem = when {
         text.isBlank() -> null
-        name == null -> "Názov môže mať najviac ${Project.MAX_LENGTH} znakov, bez / \\ : * ? \" < > | a bez bodky na kraji."
-        existing.any { it.equals(name, ignoreCase = true) } -> "Taký projekt už existuje."
+        name == null -> stringResource(R.string.project_name_invalid, Project.MAX_LENGTH)
+        existing.any { it.equals(name, ignoreCase = true) } -> stringResource(R.string.project_exists)
         else -> null
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nový projekt") },
+        title = { Text(stringResource(R.string.new_project)) },
         text = {
             OutlinedTextField(
                 text, { text = it },
-                label = { Text("Názov") },
+                label = { Text(stringResource(R.string.project_name)) },
                 singleLine = true,
                 isError = problem != null,
                 supportingText = problem?.let { { Text(it) } },
             )
         },
         confirmButton = {
-            TextButton(onClick = { name?.let(onConfirm) }, enabled = name != null && problem == null) { Text("Vytvoriť") }
+            TextButton(onClick = { name?.let(onConfirm) }, enabled = name != null && problem == null) { Text(stringResource(R.string.create)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Zrušiť") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -139,7 +142,7 @@ fun MoveDialog(projects: List<String>, current: String, onDismiss: () -> Unit, o
     var choice by remember { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Presunúť do projektu") },
+        title = { Text(stringResource(R.string.move_to_project)) },
         text = {
             Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
                 for (p in listOf(Project.NONE) + projects) {
@@ -148,10 +151,10 @@ fun MoveDialog(projects: List<String>, current: String, onDismiss: () -> Unit, o
                         Text(label(p))
                     }
                 }
-                if (projects.isEmpty()) Text("Zatiaľ nemáš žiadny projekt. Vytvoríš ho ťuknutím na názov nad zoznamom poznámok.")
+                if (projects.isEmpty()) Text(stringResource(R.string.no_projects))
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(choice) }, enabled = choice != current) { Text("Presunúť") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Zrušiť") } },
+        confirmButton = { TextButton(onClick = { onConfirm(choice) }, enabled = choice != current) { Text(stringResource(R.string.move)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

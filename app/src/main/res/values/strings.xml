@@ -1,3 +1,224 @@
 <resources>
-    <string name="app_name">Pero Poznámky</string>
+    <string name="app_name" translatable="false">Inkuna</string>
+
+    <!-- Spoločné -->
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="delete">Delete</string>
+    <string name="save">Save</string>
+    <string name="unknown_error">unknown error</string>
+
+    <!-- Hlavná obrazovka -->
+    <string name="note_list">Note list</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="fit_content">Show all content</string>
+    <string name="zoom_100">100%</string>
+    <string name="saved">Saved</string>
+    <string name="export_failed">Export failed (empty note?)</string>
+    <string name="new_note">New</string>
+    <string name="no_notes">There are no notes in this project yet. Tap New to create one.</string>
+    <string name="preview_hint">Preview – tap or drag</string>
+    <string name="unreadable_note">Unreadable note</string>
+    <string name="note_title">Note %1$s</string>
+    <string name="rename_note">Rename note</string>
+    <string name="delete_note_question">Delete note?</string>
+    <string name="delete_note_text">“%1$s” will be moved to the trash. You can restore it from there for %2$d days.</string>
+
+    <!-- Ponuka ⋮ -->
+    <string name="more">More</string>
+    <string name="import_pdf">Import PDF</string>
+    <string name="export_pdf">Export to PDF</string>
+    <string name="export_png">Export as image (PNG)</string>
+    <string name="rename">Rename</string>
+    <string name="move_to_project">Move to project</string>
+    <string name="delete_note">Delete note</string>
+    <string name="trash">Trash</string>
+    <string name="export_all">Export all notes</string>
+    <string name="import_backup">Import from backup</string>
+    <string name="check_update">Check for updates</string>
+    <string name="exit_app">Close app</string>
+
+    <!-- Nástroje -->
+    <string name="pen">Pen</string>
+    <string name="highlighter">Highlighter</string>
+    <string name="eraser">Eraser</string>
+    <string name="eraser_size">Eraser size</string>
+    <string name="paper_blank">Blank paper</string>
+    <string name="paper_lines">Lined paper</string>
+    <string name="paper_grid">Grid paper</string>
+    <string name="finger_draws">Draw with finger too</string>
+
+    <!-- Strany -->
+    <string name="page_of">Page %1$d / %2$d</string>
+    <string name="page_number">Page %1$d</string>
+    <string name="page_append">Add page at the end</string>
+    <string name="page_insert">Insert page after page %1$d</string>
+    <string name="page_delete">Delete page %1$d</string>
+    <string name="page_delete_question">Delete page %1$d?</string>
+    <string name="page_delete_text">The page and everything written on it will be deleted. You can bring it back with Undo.</string>
+    <string name="page_size">Page size</string>
+    <string name="no_pages">No pages</string>
+    <string name="no_pages_infinite">No pages (infinite canvas)</string>
+    <string name="size_landscape">%1$s landscape</string>
+    <string name="size_mm">%1$s × %2$s mm</string>
+    <string name="size_preset">%1$s\u0020 (%2$s × %3$s mm)</string>
+    <string name="custom_size">Custom size</string>
+    <string name="width_mm">Width (mm)</string>
+    <string name="height_mm">Height (mm)</string>
+    <string name="size_range">Enter dimensions from %1$d to %2$d mm.</string>
+    <string name="portrait">Portrait</string>
+    <string name="landscape">Landscape</string>
+    <string name="page_size_info">What you have written stays in place; pages are added if it doesn’t fit. New notes will use this size.</string>
+    <string name="apply">Apply</string>
+
+    <!-- Projekty -->
+    <string name="no_project">No project</string>
+    <string name="choose_project">Choose project</string>
+    <string name="new_project">New project</string>
+    <string name="delete_project">Delete project “%1$s”</string>
+    <string name="delete_project_question">Delete project “%1$s”?</string>
+    <string name="delete_project_text">Its notes (%1$d) will be moved to the trash. You can restore them from there for %2$d days.</string>
+    <string name="delete_project_dropbox">The project will also be deleted from Dropbox and your other devices.</string>
+    <string name="project_name">Name</string>
+    <string name="project_name_invalid">A name can have up to %1$d characters, without / \\ : * ? \" &lt; &gt; | and without a dot at either end.</string>
+    <string name="project_exists">A project with this name already exists.</string>
+    <string name="create">Create</string>
+    <string name="no_projects">You have no projects yet. To create one, tap the name above the note list.</string>
+    <string name="move">Move</string>
+
+    <!-- Import PDF -->
+    <string name="pdf_title">%1$s · pages: %2$d</string>
+    <string name="pdf_pages">Pages, e.g. 1-3, 5</string>
+    <string name="pdf_all">All</string>
+    <string name="pdf_none">None</string>
+    <string name="pdf_import_count">Import (%1$d)</string>
+
+    <!-- Kôš -->
+    <string name="trash_empty">The trash is empty.</string>
+    <string name="trash_info">Notes deleted on this device or by sync. They are permanently deleted after %1$d days.</string>
+    <string name="deleted_at">deleted %1$s</string>
+    <string name="restore">Restore</string>
+    <string name="delete_forever">Delete permanently</string>
+    <string name="delete_forever_question">Delete permanently?</string>
+    <string name="delete_forever_one">“%1$s” will be permanently deleted and can’t be restored.</string>
+    <string name="delete_forever_all">All notes in the trash (%1$d) will be permanently deleted and can’t be restored.</string>
+    <string name="empty_trash">Empty trash</string>
+
+    <!-- Nečitateľná poznámka -->
+    <string name="unreadable_title">This note can’t be read</string>
+    <string name="unreadable_reason">Reason: %1$s. The file on this device was left unchanged.</string>
+    <string name="unreadable_connected">You can replace it with the version from Dropbox. Changes that were not uploaded in time won’t be in it.</string>
+    <string name="unreadable_disconnected">If the note is also in Dropbox, connect Dropbox and open the note again. Then you can restore it.</string>
+    <string name="file_name">File: %1$s</string>
+    <string name="restoring">Restoring…</string>
+    <string name="restore_from_dropbox">Restore from Dropbox</string>
+
+    <!-- Záloha -->
+    <string name="backup_export_title">Export all notes</string>
+    <string name="backup_import_title">Import notes</string>
+    <string name="backup_preparing">Preparing…</string>
+    <string name="backup_saving">Saving %1$d of %2$d</string>
+    <string name="backup_checking">Checking the backup</string>
+    <string name="backup_done">The backup has been saved and checked. Notes: %1$d. The trash is not included.</string>
+    <string name="backup_processed">Notes processed: %1$d</string>
+    <string name="backup_interrupted">The import did not finish: %1$s. Only the following was loaded:</string>
+    <string name="backup_added">Notes added: %1$d</string>
+    <string name="backup_same">Already on this device: %1$d</string>
+    <string name="backup_copies">Added as copies, because this device has a different version: %1$d</string>
+    <string name="backup_unreadable">Unreadable files in the backup: %1$d</string>
+    <string name="backup_failed">Failed: %1$s.</string>
+
+    <!-- Chyby -->
+    <string name="move_failed">Couldn’t move the note: %1$s</string>
+    <string name="pdf_failed">Couldn’t import the PDF: %1$s</string>
+    <string name="delete_failed">Couldn’t delete: %1$s</string>
+    <string name="restore_failed">Couldn’t restore: %1$s</string>
+    <string name="save_failed">Couldn’t save: %1$s</string>
+
+    <!-- Dôvody chýb (Problem), doplnia sa za dvojbodku -->
+    <string name="problem_corrupt">the file is damaged</string>
+    <string name="problem_not_a_note">this is not a note file</string>
+    <string name="problem_newer_version">the file was created by a newer version of the app (%1$s)</string>
+    <string name="problem_notes_folder">the notes folder can’t be read</string>
+    <string name="problem_project_read">the project can’t be read</string>
+    <string name="problem_project_create">the project couldn’t be created</string>
+    <string name="problem_project_delete">the project couldn’t be completely deleted</string>
+    <string name="problem_already_there">the note is already there</string>
+    <string name="problem_already_listed">the note is already in the list</string>
+    <string name="problem_move">the file can’t be moved</string>
+    <string name="problem_note_save">the note can’t be saved</string>
+    <string name="problem_note_delete">the note can’t be deleted</string>
+    <string name="problem_trash">the note can’t be moved to the trash</string>
+    <string name="problem_file_open">the file can’t be opened</string>
+    <string name="problem_file_create">the file can’t be created</string>
+    <string name="problem_open_note_unsaved">the open note couldn’t be saved</string>
+    <string name="problem_incomplete">the file is incomplete</string>
+    <string name="problem_backup_incomplete">the backup is incomplete, don’t use the file</string>
+    <string name="problem_not_a_backup">the file is not a notes backup</string>
+    <string name="problem_backup_names">the file contains damaged names</string>
+    <string name="problem_backup_too_large">a file in the backup is too large</string>
+    <string name="problem_pdf_password">the file is password-protected</string>
+    <string name="problem_pdf_corrupt">the file is damaged or is not a PDF</string>
+    <string name="problem_pdf_empty">the file has no pages</string>
+    <string name="problem_pdf_too_large">the file is larger than %1$s MB</string>
+    <string name="problem_download">the downloaded file is damaged</string>
+
+    <!-- Dropbox -->
+    <string name="connect_dropbox">Connect Dropbox</string>
+    <string name="sync_waiting">Dropbox: waiting</string>
+    <string name="sync_running">Dropbox: syncing…</string>
+    <string name="sync_done">Dropbox: up to date (%1$s)</string>
+    <string name="sync_problems">Dropbox: unreadable notes: %1$d</string>
+    <string name="space_used">Used: %1$s of %2$s</string>
+    <string name="space_free">Free: %1$s</string>
+    <string name="account">Account: %1$s</string>
+    <string name="connected_info">Notes sync automatically with all devices connected to this account. After you disconnect, they stay on this device and in Dropbox.</string>
+    <string name="sync_now">Sync now</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="connect_step_1">1. Sign in to your Dropbox, allow access and copy the code you are shown.</string>
+    <string name="open_dropbox">Open Dropbox</string>
+    <string name="connect_step_2">2. Paste the code here:</string>
+    <string name="code">Code</string>
+    <string name="no_browser">There is no web browser on this device.</string>
+    <string name="connect">Connect</string>
+    <string name="connecting">Connecting…</string>
+    <string name="connect_first">Open the Dropbox sign-in first.</string>
+    <string name="code_invalid">The code is invalid or has expired. Please try again.</string>
+    <string name="dropbox_error">Dropbox returned error %1$d.</string>
+    <string name="dropbox_unavailable">Dropbox can’t be reached. Check your connection.</string>
+    <string name="dropbox_not_connected">Dropbox is not connected.</string>
+    <string name="dropbox_not_found">This note is not in Dropbox.</string>
+    <string name="dropbox_unreadable">The version in Dropbox can’t be read either.</string>
+    <string name="dropbox_changed">The note has changed in the meantime. Please try again.</string>
+    <string name="dropbox_reconnect">Dropbox needs to be reconnected</string>
+    <string name="dropbox_restore_failed">Couldn’t restore the note. Check your connection.</string>
+    <string name="dropbox_unknown_answer">Dropbox sent an unexpected response.</string>
+    <string name="sync_offline">No connection, will try again</string>
+    <string name="sync_failed">Sync failed</string>
+    <string name="sync_no_space">There is no space left in Dropbox</string>
+    <string name="sync_no_scope">The app is missing permissions in Dropbox</string>
+    <string name="sync_dropbox_error">Dropbox error (%1$d), will try again</string>
+
+    <!-- Aktualizácia -->
+    <string name="update">Update</string>
+    <string name="update_checking">Checking for a new version…</string>
+    <string name="update_up_to_date">You have the latest version (%1$s).</string>
+    <string name="update_downloading">Downloading update</string>
+    <string name="version_label">%1$s, build %2$d</string>
+    <string name="update_available">A new version is available</string>
+    <string name="update_versions">New: %1$s\nInstalled: %2$s</string>
+    <string name="update_info">Your notes will be kept. The app closes during installation; open it again afterwards.</string>
+    <string name="update_permission">First you need to allow installs from this app, just once. Settings will open; allow it and come back.</string>
+    <string name="update_install">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_check_failed">Couldn’t check for a new version. Check your internet connection.</string>
+    <string name="update_not_saved">The note couldn’t be saved, so the update was not started.</string>
+    <string name="update_failed">The update failed: %1$s</string>
+    <string name="update_no_installer">The system did not open the installer.</string>
+    <string name="install_play_protect">Google Play Protect stopped the installation. Try again from ⋮ › Check for updates, expand the details in its window and choose “Install anyway”. Don’t uninstall the app, you would lose your notes.</string>
+    <string name="install_conflict">The new version has a different signature and can’t be installed. Don’t uninstall the app, you would lose your notes.</string>
+    <string name="install_storage">There is not enough space for the update.</string>
+    <string name="install_blocked">The device blocked the installation.</string>
+    <string name="install_failed">Installation failed: %1$s</string>
 </resources>

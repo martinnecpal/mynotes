@@ -11,6 +11,7 @@ import org.junit.Test
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.Locale
 import kotlin.concurrent.thread
 
 /** Klient proti miestnemu HTTP serveru s odpoveďami podľa dokumentácie Dropboxu. */
@@ -174,8 +175,10 @@ class DropboxClientTest {
     }
 
     @Test fun spaceFormatAndOverfullAccount() {
-        assertEquals("1,5 GB", SpaceUsage.format(1536L * 1024 * 1024))
-        assertEquals("0,5 MB", SpaceUsage.format(512L * 1024))
+        assertEquals("1,5 GB", SpaceUsage.format(1536L * 1024 * 1024, Locale("sk")))
+        assertEquals("1.5 GB", SpaceUsage.format(1536L * 1024 * 1024, Locale.ENGLISH))
+        assertEquals("2 GB", SpaceUsage.format(2048L * 1024 * 1024, Locale.ENGLISH))
+        assertEquals("0,5 MB", SpaceUsage.format(512L * 1024, Locale("sk")))
         val over = SpaceUsage(600, 500)
         assertEquals(0L, over.free)
         assertEquals(1f, over.usedFraction, 0f)

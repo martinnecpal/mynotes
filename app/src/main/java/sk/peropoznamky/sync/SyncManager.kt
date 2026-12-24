@@ -22,6 +22,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import sk.peropoznamky.BuildConfig
+import sk.peropoznamky.R
 import sk.peropoznamky.model.NoteRepository
 import java.io.File
 import java.io.IOException
@@ -90,7 +91,7 @@ class SyncManager private constructor(private val ctx: Context) {
 
     /** Dokončí prihlásenie. Vráti text chyby alebo null. */
     suspend fun finishConnect(code: String): String? = withContext(Dispatchers.IO) {
-        val verifier = account.verifier ?: return@withContext "Najprv otvor prihlásenie do Dropboxu."
+        val verifier = account.verifier ?: return@withContext ctx.getString(R.string.connect_first)
         try {
             val t = DropboxClient.exchangeCode(APP_KEY, code.trim(), verifier)
             val c = DropboxClient(APP_KEY, t.refreshToken, BuildConfig.DROPBOX_FOLDER)
@@ -114,10 +115,10 @@ class SyncManager private constructor(private val ctx: Context) {
             null
         } catch (e: DropboxException) {
             Log.w(TAG, "Prihlásenie zlyhalo", e)
-            if (e.status == 400) "Kód nie je platný alebo vypršal. Skús to znova." else "Dropbox odpovedal chybou ${e.status}."
+            if (e.status == 400) ctx.getString(R.string.code_invalid) else ctx.getString(R.string.dropbox_error, e.status)
         } catch (e: IOException) {
             Log.w(TAG, "Prihlásenie zlyhalo", e)
-            "Dropbox nie je dostupný. Skontroluj pripojenie."
+            ctx.getString(R.string.dropbox_unavailable)
         }
     }
 
@@ -170,29 +171,29 @@ class SyncManager private constructor(private val ctx: Context) {
     /** Obnoví nečitateľnú poznámku [key] z Dropboxu. Vráti text chyby alebo null. */
     suspend fun restore(key: String): String? = withContext(Dispatchers.IO) {
         syncLock.withLock {
-            val c = client ?: return@withLock "Dropbox nie je pripojený."
+            val c = client ?: return@withLock ctx.getString(R.string.dropbox_not_connected)
             try {
                 when (SyncEngine(repo, c, state, host ?: DirectGate).restore(key)) {
                     SyncEngine.Restore.DONE -> null
-                    SyncEngine.Restore.NOT_FOUND -> "V Dropboxe táto poznámka nie je."
-                    SyncEngine.Restore.UNREADABLE -> "Ani verzia v Dropboxe sa nedá prečítať."
-                    SyncEngine.Restore.CHANGED -> "Poznámka sa medzitým zmenila, skús to znova."
+                    SyncEngine.Restore.NOT_FOUND -> ctx.getString(R.string.dropbox_not_found)
+                    SyncEngine.Restore.UNREADABLE -> ctx.getString(R.string.dropbox_unreadable)
+                    SyncEngine.Restore.CHANGED -> ctx.getString(R.string.dropbox_changed)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DropboxAuthException) {
                 Log.w(TAG, "Prístup zrušený", e)
                 forget()
-                "Dropbox treba znova pripojiť."
+                ctx.getString(R.string.dropbox_reconnect)
             } catch (e: DropboxException) {
                 Log.w(TAG, "Obnova zlyhala", e)
-                "Dropbox odpovedal chybou ${e.status}."
+                ctx.getString(R.string.dropbox_error, e.status)
             } catch (e: IOException) {
                 Log.w(TAG, "Obnova zlyhala", e)
-                "Obnova sa nepodarila. Skontroluj pripojenie."
+                ctx.getString(R.string.dropbox_restore_failed)
             } catch (e: JSONException) {
                 Log.w(TAG, "Neznáma odpoveď pri obnove", e)
-                "Dropbox poslal neznámu odpoveď."
+                ctx.getString(R.string.dropbox_unknown_answer)
             }
         }.also { syncNow() } // zoznam súborov posunul pozíciu čakania na zmeny, ostatné zmeny treba spracovať
     }
@@ -305,7 +306,7 @@ class SyncManager private constructor(private val ctx: Context) {
             } catch (e: DropboxAuthException) {
                 Log.w(TAG, "Prístup zrušený", e)
                 forget()
-                status = SyncStatus.Failed("Dropbox treba znova pripojiť")
+                status = SyncStatus.Failed(ctx.getString(R.string.dropbox_reconnect))
                 true
             } catch (e: DropboxException) {
                 Log.w(TAG, "Synchronizácia zlyhala", e)
@@ -313,11 +314,11 @@ class SyncManager private constructor(private val ctx: Context) {
                 false
             } catch (e: IOException) {
                 Log.w(TAG, "Synchronizácia zlyhala", e)
-                status = SyncStatus.Failed("Bez spojenia, skúsi sa znova")
+                status = SyncStatus.Failed(ctx.getString(R.string.sync_offline))
                 false
             } catch (e: Exception) {
                 Log.e(TAG, "Neočakávaná chyba synchronizácie", e)
-                status = SyncStatus.Failed("Synchronizácia zlyhala")
+                status = SyncStatus.Failed(ctx.getString(R.string.sync_failed))
                 false
             } finally {
                 if (!done) unsent = true
@@ -327,9 +328,9 @@ class SyncManager private constructor(private val ctx: Context) {
     }
 
     private fun explain(e: DropboxException) = when {
-        "insufficient_space" in e.message.orEmpty() -> "V Dropboxe nie je miesto"
-        "missing_scope" in e.message.orEmpty() -> "Aplikácii v Dropboxe chýbajú oprávnenia"
-        else -> "Chyba Dropboxu (${e.status}), skúsi sa znova"
+        "insufficient_space" in e.message.orEmpty() -> ctx.getString(R.string.sync_no_space)
+        "missing_scope" in e.message.orEmpty() -> ctx.getString(R.string.sync_no_scope)
+        else -> ctx.getString(R.string.sync_dropbox_error, e.status)
     }
 
     /** Údaje účtu mimo zálohy Androidu, aby sa token nedostal do iného zariadenia. */

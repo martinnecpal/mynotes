@@ -19,7 +19,7 @@ class Backup(private val repo: NoteRepository) {
      * [added] nové, [same] už v zariadení, [copies] iná verzia existujúcej poznámky pridaná ako kópia,
      * [unreadable] nečitateľné súbory v zálohe. [problem] = import sa predčasne skončil.
      */
-    class Result(val added: Int, val same: Int, val copies: Int, val unreadable: Int, val problem: String?)
+    class Result(val added: Int, val same: Int, val copies: Int, val unreadable: Int, val problem: IOException?)
 
     /** Zapíše všetky poznámky (aj nečitateľné) a projekty (aj prázdne); vráti počet poznámok. */
     fun export(out: OutputStream, onProgress: (Int, Int) -> Unit = { _, _ -> }): Int {
@@ -45,7 +45,7 @@ class Backup(private val repo: NoteRepository) {
         val known = repo.ids().groupByTo(HashMap(), Project::idOfKey)
         var added = 0; var same = 0; var copies = 0; var unreadable = 0
         var entries = 0
-        var problem: String? = null
+        var problem: IOException? = null
         try {
             read(input) { entry, bytes ->
                 entries++
@@ -79,9 +79,9 @@ class Backup(private val repo: NoteRepository) {
             }
         } catch (e: IOException) {
             if (entries == 0) throw e
-            problem = e.message ?: "súbor je neúplný"
+            problem = if (e.message == null) ProblemException(Problem.INCOMPLETE, e) else e
         }
-        if (entries == 0) throw IOException("súbor nie je záloha poznámok")
+        if (entries == 0) throw ProblemException(Problem.NOT_A_BACKUP)
         return Result(added, same, copies, unreadable, problem)
     }
 
@@ -92,7 +92,7 @@ class Backup(private val repo: NoteRepository) {
         val staged = repo.stage(key, bytes)
         if (!staged.renameTo(repo.file(key))) {
             staged.delete()
-            throw IOException("poznámka sa nedá uložiť")
+            throw ProblemException(Problem.NOTE_SAVE)
         }
         return key
     }
@@ -107,7 +107,7 @@ class Backup(private val repo: NoteRepository) {
     private class Entry(val project: String)
 
     companion object {
-        const val COPY_SUFFIX = " (zo zálohy)"
+        const val COPY_SUFFIX = " (from backup)"
         /** Ochrana pred súborom, ktorý by sa rozbalil do celej pamäte; poznámka s najväčším PDF je oveľa menšia. */
         private const val MAX_ENTRY = 128 * 1024 * 1024
 
@@ -125,7 +125,7 @@ class Backup(private val repo: NoteRepository) {
                     val e = try {
                         zip.nextEntry
                     } catch (e: IllegalArgumentException) {
-                        throw IOException("súbor má poškodené názvy", e)
+                        throw ProblemException(Problem.BACKUP_NAMES, e)
                     } ?: return
                     val parts = e.name.split('/').filter { it.isNotEmpty() }
                     // Z cesty sa berie iba posledný priečinok a iba ak je platným názvom projektu.
@@ -146,7 +146,7 @@ class Backup(private val repo: NoteRepository) {
             while (true) {
                 val n = zip.read(buffer)
                 if (n < 0) return out.toByteArray()
-                if (out.size() + n > MAX_ENTRY) throw IOException("súbor v zálohe je príliš veľký")
+                if (out.size() + n > MAX_ENTRY) throw ProblemException(Problem.BACKUP_TOO_LARGE)
                 out.write(buffer, 0, n)
             }
         }

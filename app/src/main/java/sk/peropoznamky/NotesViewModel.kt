@@ -3,6 +3,7 @@ package sk.peropoznamky
 import android.app.Application
 import android.net.Uri
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,8 @@ import sk.peropoznamky.model.NoteMeta
 import sk.peropoznamky.model.NoteRepository
 import sk.peropoznamky.model.PageFormat
 import sk.peropoznamky.model.Paper
+import sk.peropoznamky.model.Problem
+import sk.peropoznamky.model.ProblemException
 import sk.peropoznamky.model.Project
 import sk.peropoznamky.model.TrashedNote
 import sk.peropoznamky.sync.SyncHost
@@ -30,9 +33,6 @@ import sk.peropoznamky.sync.SyncManager
 import sk.peropoznamky.update.UpdateManager
 import java.io.File
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Export alebo import všetkých poznámok. */
 sealed interface BackupState {
@@ -114,10 +114,14 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
         }
     }
 
+    private fun text(@StringRes id: Int, vararg args: Any) = getApplication<Application>().getString(id, *args)
+
+    private fun explain(e: Throwable) = e.userText(getApplication())
+
     private suspend fun refreshList() {
         val (list, names) = withContext(Dispatchers.IO) { repo.list() to repo.projects() }
         allNotes = list
-        projects = names.sortedWith(java.text.Collator.getInstance(Locale("sk")))
+        projects = names.sortedWith(java.text.Collator.getInstance())
         if (project !in names) switchTo(Project.NONE) // zmazaný na inom zariadení
     }
 
@@ -144,7 +148,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
                 withContext(Dispatchers.IO) { repo.createProject(name) }
                 switchTo(name)
             } catch (e: IOException) {
-                error = e.message
+                error = explain(e).replaceFirstChar(Char::uppercase)
             }
             openFirst()
             sync?.request()
@@ -164,7 +168,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
                 try {
                     withContext(Dispatchers.IO) { repo.deleteProject(name) }
                 } catch (e: IOException) {
-                    error = e.message
+                    error = explain(e).replaceFirstChar(Char::uppercase)
                 }
             }
             switchTo(Project.NONE)
@@ -184,7 +188,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
                 try {
                     withContext(Dispatchers.IO) { repo.move(ed.note.key, to) }
                 } catch (e: IOException) {
-                    error = "Poznámku sa nepodarilo presunúť: ${e.message}"
+                    error = text(R.string.move_failed, explain(e))
                     return@launch
                 }
                 ed.note.project = to
@@ -213,7 +217,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
                 val note = try {
                     withContext(Dispatchers.IO) { repo.load(key) }
                 } catch (e: Exception) {
-                    unreadable = Unreadable(key, e.message ?: "neznáma chyba")
+                    unreadable = Unreadable(key, explain(e))
                     null
                 } ?: return@launch
                 show(NoteEditor(note, onChange = ::onEdited))
@@ -248,7 +252,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
         viewModelScope.launch {
             saveNow()
             val now = System.currentTimeMillis()
-            val title = "Poznámka " + SimpleDateFormat("d. M. yyyy HH:mm", Locale("sk")).format(Date(now))
+            val title = text(R.string.note_title, formatDateTime(now))
             val paper = editor?.note?.paper ?: Paper.LINES
             val note = repo.create(title, now, paper, defaultFormat, devicePxPerMm).also { it.project = project }
             show(NoteEditor(note, onChange = ::onEdited))
@@ -271,7 +275,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
             val import = try {
                 withContext(Dispatchers.IO) { PdfImport.open(getApplication(), uri) }
             } catch (e: Exception) {
-                error = "PDF sa nepodarilo importovať: ${e.message}"
+                error = text(R.string.pdf_failed, explain(e))
                 return@launch
             }
             cancelImport()
@@ -298,7 +302,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
             val size = try {
                 withContext(Dispatchers.IO) { import.use { it.doc.size(sorted.first()) } }
             } catch (e: Exception) {
-                error = "PDF sa nepodarilo importovať: ${e.message}"
+                error = text(R.string.pdf_failed, explain(e))
                 return@launch
             }
             val format = PageFormat.ofPoints(size.first.toFloat(), size.second.toFloat())
@@ -320,7 +324,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
                 try {
                     withContext(Dispatchers.IO) { if (note.untouched) repo.delete(note.key) else repo.moveToTrash(note.key) }
                 } catch (e: IOException) {
-                    error = "Zmazanie zlyhalo: ${e.message}"
+                    error = text(R.string.delete_failed, explain(e))
                     return@launch
                 }
                 dirty = false
@@ -334,41 +338,41 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
     fun closeBackup() { backup = null }
 
     /** Uloží všetky poznámky do súboru [uri] a skontroluje ho. */
-    fun exportAll(uri: Uri) = runBackup("Export všetkých poznámok") { title ->
+    fun exportAll(uri: Uri) = runBackup(text(R.string.backup_export_title)) { title ->
         val resolver = getApplication<Application>().contentResolver
         // „wt“: pri prepísaní staršej, dlhšej zálohy nesmie na konci ostať jej zvyšok.
-        val out = resolver.openOutputStream(uri, "wt") ?: throw IOException("súbor sa nedá vytvoriť")
-        val count = Backup(repo).export(out) { i, n -> backup = BackupState.Running(title, "Ukladá sa ${i + 1} z $n") }
-        backup = BackupState.Running(title, "Kontroluje sa záloha")
+        val out = resolver.openOutputStream(uri, "wt") ?: throw ProblemException(Problem.FILE_CREATE)
+        val count = Backup(repo).export(out) { i, n -> backup = BackupState.Running(title, text(R.string.backup_saving, i + 1, n)) }
+        backup = BackupState.Running(title, text(R.string.backup_checking))
         val found = resolver.openInputStream(uri)?.let(Backup::verify)
-        if (found != count) throw IOException("záloha je neúplná, súbor nepoužívaj")
-        "Záloha je uložená a skontrolovaná. Počet poznámok: $count. Kôš v nej nie je."
+        if (found != count) throw ProblemException(Problem.BACKUP_INCOMPLETE)
+        text(R.string.backup_done, count)
     }
 
     /** Pridá poznámky zo zálohy [uri]; existujúce neprepíše. */
-    fun importAll(uri: Uri) = runBackup("Import poznámok") { title ->
-        val input = getApplication<Application>().contentResolver.openInputStream(uri) ?: throw IOException("súbor sa nedá otvoriť")
-        val r = Backup(repo).import(input) { backup = BackupState.Running(title, "Spracované poznámky: $it") }
+    fun importAll(uri: Uri) = runBackup(text(R.string.backup_import_title)) { title ->
+        val input = getApplication<Application>().contentResolver.openInputStream(uri) ?: throw ProblemException(Problem.FILE_OPEN)
+        val r = Backup(repo).import(input) { backup = BackupState.Running(title, text(R.string.backup_processed, it)) }
         listOfNotNull(
-            r.problem?.let { "Import sa nedokončil: $it. Načítalo sa iba toto:" },
-            "Pridané poznámky: ${r.added}",
-            "Už boli v zariadení: ${r.same}",
-            if (r.copies > 0) "Pridané ako kópia, lebo v zariadení je iná verzia: ${r.copies}" else null,
-            if (r.unreadable > 0) "Nečitateľné súbory v zálohe: ${r.unreadable}" else null,
+            r.problem?.let { text(R.string.backup_interrupted, explain(it)) },
+            text(R.string.backup_added, r.added),
+            text(R.string.backup_same, r.same),
+            if (r.copies > 0) text(R.string.backup_copies, r.copies) else null,
+            if (r.unreadable > 0) text(R.string.backup_unreadable, r.unreadable) else null,
         ).joinToString("\n")
     }
 
     private fun runBackup(title: String, work: (String) -> String) {
         if (backup is BackupState.Running) return
-        backup = BackupState.Running(title, "Pripravuje sa…")
+        backup = BackupState.Running(title, text(R.string.backup_preparing))
         viewModelScope.launch {
             saveNow()
             val message = try {
-                if (dirty) throw IOException("otvorenú poznámku sa nepodarilo uložiť")
+                if (dirty) throw ProblemException(Problem.OPEN_NOTE_UNSAVED)
                 saveLock.withLock { withContext(Dispatchers.IO) { work(title) } }
             } catch (e: Exception) { // IOException, alebo SecurityException a iné chyby aplikácie so súbormi
                 Log.w("Zaloha", title, e)
-                "Nepodarilo sa: ${e.message}."
+                text(R.string.backup_failed, explain(e))
             }
             refreshList()
             sync?.request()
@@ -398,7 +402,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
                 open(key)
                 sync?.request()
             } catch (e: IOException) {
-                error = "Obnova zlyhala: ${e.message}"
+                error = text(R.string.restore_failed, explain(e))
                 openFirst()
             }
         }
@@ -409,7 +413,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
             try {
                 saveLock.withLock { withContext(Dispatchers.IO) { notes.forEach(repo.trash::delete) } }
             } catch (e: IOException) {
-                error = "Zmazanie zlyhalo: ${e.message}"
+                error = text(R.string.delete_failed, explain(e))
             }
             loadTrash()
         }
@@ -508,7 +512,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app), SyncHost {
                 withContext(Dispatchers.IO + NonCancellable) { repo.save(snap) }
             } catch (e: Exception) {
                 dirty = true
-                error = "Uloženie zlyhalo: ${e.message}"
+                error = text(R.string.save_failed, explain(e))
             }
         }
         refreshList()

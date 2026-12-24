@@ -282,7 +282,8 @@ class SyncEngine(
     }
 
     companion object {
-        const val COPY_SUFFIX = " (kópia z iného zariadenia)"
+        /** Vždy rovnaká, nie podľa jazyka: je súčasťou názvu, ktorý má byť na všetkých zariadeniach rovnaký. */
+        const val COPY_SUFFIX = " (copy from another device)"
         private const val MAX_PASSES = 3
     }
 }

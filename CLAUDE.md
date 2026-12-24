@@ -1,11 +1,16 @@
-# CLAUDE.md – Pero Poznámky
+# CLAUDE.md – Inkuna
+
+Do verzie 0.11.1 sa aplikácia volala Pero Poznámky. ID balíka `sk.peropoznamky`, názov `PeroPoznamky.apk` a repozitár `mynotes`
+ostávajú, inak by sa nainštalované aplikácie neaktualizovali.
 
 Android aplikácia na ručne písané poznámky so stylusom (S Pen).
 Cieľové zariadenie: **Samsung Galaxy Tab S11 Ultra** (Android 16, 14,6", S Pen bez Bluetooth).
 Používa sa aj na telefóne s perom (pozri úskalia Ink).
-Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit správy píš po slovensky.
+Používateľ komunikuje po slovensky; komentáre v kóde, commit správy a PR píš po slovensky.
+Predvolený jazyk aplikácie je angličtina, slovenčina je druhý jazyk. Dokumenty pre testerov (README, šablóny issue,
+texty vydaní) sú po anglicky.
 
-## Stav a funkcie (verzia 0.11.1)
+## Stav a funkcie (verzia 0.12)
 
 - Zoznam poznámok vľavo (skrývateľný ☰), dole náhľad celej poznámky (minimapa) s obdĺžnikom
   viditeľnej časti; ťuknutie/ťahanie v náhľade presunie plátno.
@@ -35,7 +40,9 @@ Používateľ komunikuje po slovensky; UI texty, komentáre v kóde a commit spr
 
 ```
 app/src/main/java/sk/peropoznamky/
+  Texts.kt          texty k chybám (Problem), dátum a čas podľa jazyka
   model/            čistý Kotlin bez Androidu (testovateľný na JVM)
+    Problem.kt        dôvody chýb pre používateľa (ProblemException), bez textov
     StrokeData.kt     ťah: body s krokom 6 (x, y, čas ms, tlak, náklon, orientácia), bounds, hit-test gumy
     Note.kt           Note, NoteMeta, snapshot(), geometria strán (pageBox, pageAt, pageOf)
     Page.kt           PageFormat (mm, predvoľby, INFINITE)
@@ -77,11 +84,15 @@ app/src/main/java/sk/peropoznamky/
   ui/BackupDialog.kt priebeh a výsledok zálohy
   ui/UnreadableDialog.kt nečitateľná poznámka a jej obnova
   ui/Icons.kt       vlastná ikona gumy
+app/src/main/res/values/strings.xml, values-sk/strings.xml   texty po anglicky a po slovensky
 app/src/test/...    JVM unit testy modelu
 ```
 
 Zásady:
 - Model nesmie importovať `android.*` ani `androidx.ink` – kvôli testom na JVM.
+- Texty pre používateľa patria do `strings.xml`, vždy do oboch jazykov, nie do kódu. Model a `PdfImport` hlásia chybu cez
+  `ProblemException`, text doplní `userText`. Hlášky do logu ostávajú v kóde po slovensky.
+- Prípony kópií (`COPY_SUFFIX`) sa neprekladajú: sú súčasťou názvu poznámky, ktorý má byť na všetkých zariadeniach rovnaký.
 - Všetky zmeny poznámky idú cez `NoteEditor`; UI prekresľuje podľa `NotesViewModel.revision`.
 - Súradnice ťahov sú „svetové“ (px pri 100 %); `NoteCanvasView.viewMatrix` = svet → obrazovka.
 - Strany: `Note.pxPerMm` (densityDpi / 25,4 pri prvom zvolení strany) prevádza mm na svetové px; strana i je na
@@ -131,8 +142,8 @@ Zásady:
 
 ## Súkromie
 
-- `SUKROMIE.md` je vyhlásenie pre používateľov. Uprav ho v tom istom PR, keď sa zmení, čo aplikácia ukladá, kam sa pripája,
-  aké má oprávnenia alebo čo ostane po odpojení a zmazaní.
+- `PRIVACY.md` (po anglicky) a `SUKROMIE.md` (po slovensky) sú vyhlásenie pre používateľov. Uprav oba v tom istom PR,
+  keď sa zmení, čo aplikácia ukladá, kam sa pripája, aké má oprávnenia alebo čo ostane po odpojení a zmazaní.
 
 ## Verzie a knižnice
 
@@ -193,7 +204,7 @@ Toto je najrýchlejší cyklus – Claude vidí obrazovku tabletu aj logy.
 
 - **Dve aplikácie v tablete:**
   - `sk.peropoznamky` – ostrá, používateľove skutočné poznámky, podpísaná release kľúčom (z CI).
-  - `sk.peropoznamky.debug` – „Pero Poznámky DEBUG“ (červenkastá ikona), lokálny debug kľúč, testovacie dáta.
+  - `sk.peropoznamky.debug` – „Inkuna DEBUG“ (červenkastá ikona), lokálny debug kľúč, testovacie dáta.
 - Pomocný skript `scripts/tablet.sh`:
   - `run` – zostaví, nainštaluje a spustí DEBUG verziu
   - `shot [súbor]` – screenshot tabletu (predvolene `build/tablet.png`), potom ho prečítaj nástrojom Read

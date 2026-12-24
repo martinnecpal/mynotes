@@ -22,24 +22,24 @@ class NoteRepository(private val dir: File, trashDir: File = File(dir.parentFile
     fun projects(): Set<String> = children().filter { Project.isValid(it.name) && it.isDirectory }.map { it.name }.toSet()
 
     /** Chyba čítania priečinka nesmie vyzerať ako „žiadne poznámky“. */
-    private fun children(): Array<File> = dir.listFiles() ?: throw IOException("Priečinok s poznámkami sa nedá prečítať")
+    private fun children(): Array<File> = dir.listFiles() ?: throw ProblemException(Problem.NOTES_FOLDER)
 
     private fun namesIn(project: String): List<String> {
         val d = File(dir, project)
-        return d.list()?.toList() ?: if (d.exists()) throw IOException("Projekt sa nedá prečítať") else emptyList()
+        return d.list()?.toList() ?: if (d.exists()) throw ProblemException(Problem.PROJECT_READ) else emptyList()
     }
 
     fun createProject(name: String) {
         require(Project.isValid(name))
         val d = File(dir, name)
-        if (!d.isDirectory && !d.mkdirs()) throw IOException("Projekt sa nepodarilo vytvoriť")
+        if (!d.isDirectory && !d.mkdirs()) throw ProblemException(Problem.PROJECT_CREATE)
     }
 
     /** Zmaže projekt, jeho poznámky presunie do koša. */
     fun deleteProject(name: String, now: Long = System.currentTimeMillis()) {
         require(Project.isValid(name))
         namesIn(name).mapNotNull(::idOf).forEach { moveToTrash(Project.key(name, it), now) }
-        if (!File(dir, name).deleteRecursively()) throw IOException("Projekt sa nepodarilo celý zmazať")
+        if (!File(dir, name).deleteRecursively()) throw ProblemException(Problem.PROJECT_DELETE)
     }
 
     /** Zmaže projekt, len ak v ňom nie je žiadna poznámka. */
@@ -52,8 +52,8 @@ class NoteRepository(private val dir: File, trashDir: File = File(dir.parentFile
     /** Presunie poznámku do projektu [to] (musí existovať). */
     fun move(key: String, to: String) {
         val target = file(Project.key(to, Project.idOfKey(key)))
-        if (target.exists()) throw IOException("poznámka tam už je")
-        if (!file(key).renameTo(target)) throw IOException("súbor sa nedá presunúť")
+        if (target.exists()) throw ProblemException(Problem.ALREADY_THERE)
+        if (!file(key).renameTo(target)) throw ProblemException(Problem.MOVE)
     }
 
     /** Všetky poznámky od najnovšej, aj nečitateľné, aby nevyzerali ako stratené. */
@@ -94,7 +94,7 @@ class NoteRepository(private val dir: File, trashDir: File = File(dir.parentFile
         val f = file(id)
         if (!f.exists()) return null
         val note = f.inputStream().use(NoteSerializer::read)
-        if (note.id != Project.idOfKey(id)) throw IOException("Poškodený súbor")
+        if (note.id != Project.idOfKey(id)) throw ProblemException(Problem.CORRUPT)
         return note.also { it.project = Project.ofKey(id) }
     }
 
@@ -109,7 +109,7 @@ class NoteRepository(private val dir: File, trashDir: File = File(dir.parentFile
         }
         if (!tmp.renameTo(target)) {
             target.delete()
-            if (!tmp.renameTo(target)) throw java.io.IOException("Uloženie zlyhalo")
+            if (!tmp.renameTo(target)) throw ProblemException(Problem.NOTE_SAVE)
         }
     }
 
@@ -128,11 +128,11 @@ class NoteRepository(private val dir: File, trashDir: File = File(dir.parentFile
 
     /** Vráti poznámku z koša do jej projektu (aj zmazaného) a vráti jej kľúč. */
     fun restore(n: TrashedNote): String {
-        if (ids().any { Project.idOfKey(it) == n.meta.id }) throw IOException("poznámka v zozname už je")
+        if (ids().any { Project.idOfKey(it) == n.meta.id }) throw ProblemException(Problem.ALREADY_LISTED)
         val project = existingProject(n.meta.project)
         if (project != Project.NONE) createProject(project)
         val key = Project.key(project, n.meta.id)
-        if (!n.file.renameTo(file(key))) throw IOException("súbor sa nedá presunúť")
+        if (!n.file.renameTo(file(key))) throw ProblemException(Problem.MOVE)
         return key
     }
 
@@ -158,7 +158,6 @@ class NoteRepository(private val dir: File, trashDir: File = File(dir.parentFile
 
     companion object {
         const val EXT = ".ppn"
-        const val UNREADABLE_TITLE = "Nečitateľná poznámka"
         private val NAME = Regex("([A-Za-z0-9-]+)\\.ppn")
 
         /** Zápisy z editora a zo synchronizácie sa nesmú prekrývať. */
@@ -174,7 +173,7 @@ class NoteRepository(private val dir: File, trashDir: File = File(dir.parentFile
                 null
             }
             return m?.copy(project = Project.ofKey(key))
-                ?: NoteMeta(id, UNREADABLE_TITLE, 0, f.lastModified(), Project.ofKey(key), unreadable = true)
+                ?: NoteMeta(id, "", 0, f.lastModified(), Project.ofKey(key), unreadable = true)
         }
 
         /** Id poznámky z názvu súboru, alebo null, ak to nie je poznámka. */

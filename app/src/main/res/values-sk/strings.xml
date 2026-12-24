@@ -1,0 +1,223 @@
+<resources>
+
+    <!-- Spoločné -->
+    <string name="cancel">Zrušiť</string>
+    <string name="close">Zavrieť</string>
+    <string name="delete">Zmazať</string>
+    <string name="save">Uložiť</string>
+    <string name="unknown_error">neznáma chyba</string>
+
+    <!-- Hlavná obrazovka -->
+    <string name="note_list">Zoznam poznámok</string>
+    <string name="undo">Späť</string>
+    <string name="redo">Znova</string>
+    <string name="fit_content">Zobraziť celý obsah</string>
+    <string name="zoom_100">100 %</string>
+    <string name="saved">Uložené</string>
+    <string name="export_failed">Export zlyhal (prázdna poznámka?)</string>
+    <string name="new_note">Nová</string>
+    <string name="no_notes">V projekte zatiaľ nie je žiadna poznámka. Vytvor ju tlačidlom Nová.</string>
+    <string name="preview_hint">Náhľad – ťukni alebo ťahaj</string>
+    <string name="unreadable_note">Nečitateľná poznámka</string>
+    <string name="note_title">Poznámka %1$s</string>
+    <string name="rename_note">Premenovať poznámku</string>
+    <string name="delete_note_question">Zmazať poznámku?</string>
+    <string name="delete_note_text">„%1$s“ sa presunie do koša. Odtiaľ sa dá %2$d dní obnoviť.</string>
+
+    <!-- Ponuka ⋮ -->
+    <string name="more">Ďalšie</string>
+    <string name="import_pdf">Importovať PDF</string>
+    <string name="export_pdf">Exportovať do PDF</string>
+    <string name="export_png">Exportovať ako obrázok (PNG)</string>
+    <string name="rename">Premenovať</string>
+    <string name="move_to_project">Presunúť do projektu</string>
+    <string name="delete_note">Zmazať poznámku</string>
+    <string name="trash">Kôš</string>
+    <string name="export_all">Exportovať všetky poznámky</string>
+    <string name="import_backup">Importovať zo zálohy</string>
+    <string name="check_update">Skontrolovať aktualizáciu</string>
+    <string name="exit_app">Zavrieť aplikáciu</string>
+
+    <!-- Nástroje -->
+    <string name="pen">Pero</string>
+    <string name="highlighter">Zvýrazňovač</string>
+    <string name="eraser">Guma</string>
+    <string name="eraser_size">Veľkosť gumy</string>
+    <string name="paper_blank">Čistý papier</string>
+    <string name="paper_lines">Linajky</string>
+    <string name="paper_grid">Štvorčeky</string>
+    <string name="finger_draws">Kresliť aj prstom</string>
+
+    <!-- Strany -->
+    <string name="page_of">Strana %1$d / %2$d</string>
+    <string name="page_number">Strana %1$d</string>
+    <string name="page_append">Pridať stranu na koniec</string>
+    <string name="page_insert">Vložiť stranu za stranu %1$d</string>
+    <string name="page_delete">Zmazať stranu %1$d</string>
+    <string name="page_delete_question">Zmazať stranu %1$d?</string>
+    <string name="page_delete_text">Strana aj to, čo je na nej napísané, sa zmaže. Dá sa to vrátiť tlačidlom Späť.</string>
+    <string name="page_size">Veľkosť strany</string>
+    <string name="no_pages">Bez strán</string>
+    <string name="no_pages_infinite">Bez strán (nekonečné plátno)</string>
+    <string name="size_landscape">%1$s na šírku</string>
+    <string name="size_mm">%1$s × %2$s mm</string>
+    <string name="size_preset">%1$s\u0020 (%2$s × %3$s mm)</string>
+    <string name="custom_size">Vlastná veľkosť</string>
+    <string name="width_mm">Šírka (mm)</string>
+    <string name="height_mm">Výška (mm)</string>
+    <string name="size_range">Zadaj rozmery od %1$d do %2$d mm.</string>
+    <string name="portrait">Na výšku</string>
+    <string name="landscape">Na šírku</string>
+    <string name="page_size_info">Napísaný obsah ostane na mieste; ak sa nezmestí, pridajú sa strany. Nové poznámky dostanú túto veľkosť.</string>
+    <string name="apply">Použiť</string>
+
+    <!-- Projekty -->
+    <string name="no_project">Bez projektu</string>
+    <string name="choose_project">Vybrať projekt</string>
+    <string name="new_project">Nový projekt</string>
+    <string name="delete_project">Zmazať projekt „%1$s“</string>
+    <string name="delete_project_question">Zmazať projekt „%1$s“?</string>
+    <string name="delete_project_text">Poznámky v ňom (počet: %1$d) sa presunú do koša. Odtiaľ sa dajú %2$d dní obnoviť.</string>
+    <string name="delete_project_dropbox">Projekt sa zmaže aj v Dropboxe a na ostatných zariadeniach.</string>
+    <string name="project_name">Názov</string>
+    <string name="project_name_invalid">Názov môže mať najviac %1$d znakov, bez / \\ : * ? \" &lt; &gt; | a bez bodky na kraji.</string>
+    <string name="project_exists">Taký projekt už existuje.</string>
+    <string name="create">Vytvoriť</string>
+    <string name="no_projects">Zatiaľ nemáš žiadny projekt. Vytvoríš ho ťuknutím na názov nad zoznamom poznámok.</string>
+    <string name="move">Presunúť</string>
+
+    <!-- Import PDF -->
+    <string name="pdf_title">%1$s · počet strán: %2$d</string>
+    <string name="pdf_pages">Strany, napr. 1-3, 5</string>
+    <string name="pdf_all">Všetky</string>
+    <string name="pdf_none">Žiadne</string>
+    <string name="pdf_import_count">Importovať (%1$d)</string>
+
+    <!-- Kôš -->
+    <string name="trash_empty">Kôš je prázdny.</string>
+    <string name="trash_info">Poznámky zmazané v tomto zariadení aj synchronizáciou. Po %1$d dňoch sa zmažú natrvalo.</string>
+    <string name="deleted_at">zmazané %1$s</string>
+    <string name="restore">Obnoviť</string>
+    <string name="delete_forever">Zmazať natrvalo</string>
+    <string name="delete_forever_question">Zmazať natrvalo?</string>
+    <string name="delete_forever_one">„%1$s“ sa zmaže natrvalo a nebude sa dať obnoviť.</string>
+    <string name="delete_forever_all">Všetky poznámky v koši (počet: %1$d) sa zmažú natrvalo a nebude sa dať obnoviť.</string>
+    <string name="empty_trash">Vyprázdniť kôš</string>
+
+    <!-- Nečitateľná poznámka -->
+    <string name="unreadable_title">Poznámka sa nedá prečítať</string>
+    <string name="unreadable_reason">Dôvod: %1$s. Súbor ostal v zariadení nezmenený.</string>
+    <string name="unreadable_connected">Môžeš ho nahradiť verziou z Dropboxu. Zmeny, ktoré sa tam nestihli odoslať, v nej nebudú.</string>
+    <string name="unreadable_disconnected">Ak je poznámka aj v Dropboxe, pripoj ho a otvor ju znova. Potom sa dá obnoviť.</string>
+    <string name="file_name">Súbor: %1$s</string>
+    <string name="restoring">Obnovuje sa…</string>
+    <string name="restore_from_dropbox">Obnoviť z Dropboxu</string>
+
+    <!-- Záloha -->
+    <string name="backup_export_title">Export všetkých poznámok</string>
+    <string name="backup_import_title">Import poznámok</string>
+    <string name="backup_preparing">Pripravuje sa…</string>
+    <string name="backup_saving">Ukladá sa %1$d z %2$d</string>
+    <string name="backup_checking">Kontroluje sa záloha</string>
+    <string name="backup_done">Záloha je uložená a skontrolovaná. Počet poznámok: %1$d. Kôš v nej nie je.</string>
+    <string name="backup_processed">Spracované poznámky: %1$d</string>
+    <string name="backup_interrupted">Import sa nedokončil: %1$s. Načítalo sa iba toto:</string>
+    <string name="backup_added">Pridané poznámky: %1$d</string>
+    <string name="backup_same">Už boli v zariadení: %1$d</string>
+    <string name="backup_copies">Pridané ako kópia, lebo v zariadení je iná verzia: %1$d</string>
+    <string name="backup_unreadable">Nečitateľné súbory v zálohe: %1$d</string>
+    <string name="backup_failed">Nepodarilo sa: %1$s.</string>
+
+    <!-- Chyby -->
+    <string name="move_failed">Poznámku sa nepodarilo presunúť: %1$s</string>
+    <string name="pdf_failed">PDF sa nepodarilo importovať: %1$s</string>
+    <string name="delete_failed">Zmazanie zlyhalo: %1$s</string>
+    <string name="restore_failed">Obnova zlyhala: %1$s</string>
+    <string name="save_failed">Uloženie zlyhalo: %1$s</string>
+
+    <!-- Dôvody chýb (Problem), doplnia sa za dvojbodku -->
+    <string name="problem_corrupt">poškodený súbor</string>
+    <string name="problem_not_a_note">nie je to súbor poznámky</string>
+    <string name="problem_newer_version">novšia verzia súboru (%1$s)</string>
+    <string name="problem_notes_folder">priečinok s poznámkami sa nedá prečítať</string>
+    <string name="problem_project_read">projekt sa nedá prečítať</string>
+    <string name="problem_project_create">projekt sa nepodarilo vytvoriť</string>
+    <string name="problem_project_delete">projekt sa nepodarilo celý zmazať</string>
+    <string name="problem_already_there">poznámka tam už je</string>
+    <string name="problem_already_listed">poznámka v zozname už je</string>
+    <string name="problem_move">súbor sa nedá presunúť</string>
+    <string name="problem_note_save">poznámka sa nedá uložiť</string>
+    <string name="problem_note_delete">poznámka sa nedá zmazať</string>
+    <string name="problem_trash">poznámka sa nedá presunúť do koša</string>
+    <string name="problem_file_open">súbor sa nedá otvoriť</string>
+    <string name="problem_file_create">súbor sa nedá vytvoriť</string>
+    <string name="problem_open_note_unsaved">otvorenú poznámku sa nepodarilo uložiť</string>
+    <string name="problem_incomplete">súbor je neúplný</string>
+    <string name="problem_backup_incomplete">záloha je neúplná, súbor nepoužívaj</string>
+    <string name="problem_not_a_backup">súbor nie je záloha poznámok</string>
+    <string name="problem_backup_names">súbor má poškodené názvy</string>
+    <string name="problem_backup_too_large">súbor v zálohe je príliš veľký</string>
+    <string name="problem_pdf_password">súbor je chránený heslom</string>
+    <string name="problem_pdf_corrupt">súbor je poškodený alebo to nie je PDF</string>
+    <string name="problem_pdf_empty">súbor nemá žiadne strany</string>
+    <string name="problem_pdf_too_large">súbor je väčší ako %1$s MB</string>
+    <string name="problem_download">stiahnutý súbor je poškodený</string>
+
+    <!-- Dropbox -->
+    <string name="connect_dropbox">Pripojiť Dropbox</string>
+    <string name="sync_waiting">Dropbox: čaká</string>
+    <string name="sync_running">Dropbox: synchronizuje sa…</string>
+    <string name="sync_done">Dropbox: aktuálne (%1$s)</string>
+    <string name="sync_problems">Dropbox: nečitateľné poznámky: %1$d</string>
+    <string name="space_used">Obsadené %1$s z %2$s</string>
+    <string name="space_free">Voľné %1$s</string>
+    <string name="account">Účet: %1$s</string>
+    <string name="connected_info">Poznámky sa synchronizujú automaticky so všetkými zariadeniami pripojenými k tomuto účtu. Po odpojení ostanú v zariadení aj v Dropboxe.</string>
+    <string name="sync_now">Synchronizovať teraz</string>
+    <string name="disconnect">Odpojiť</string>
+    <string name="connect_step_1">1. Prihlás sa do svojho Dropboxu, povoľ prístup a skopíruj zobrazený kód.</string>
+    <string name="open_dropbox">Otvoriť Dropbox</string>
+    <string name="connect_step_2">2. Vlož kód sem:</string>
+    <string name="code">Kód</string>
+    <string name="no_browser">V zariadení chýba webový prehliadač.</string>
+    <string name="connect">Pripojiť</string>
+    <string name="connecting">Pripája sa…</string>
+    <string name="connect_first">Najprv otvor prihlásenie do Dropboxu.</string>
+    <string name="code_invalid">Kód nie je platný alebo vypršal. Skús to znova.</string>
+    <string name="dropbox_error">Dropbox odpovedal chybou %1$d.</string>
+    <string name="dropbox_unavailable">Dropbox nie je dostupný. Skontroluj pripojenie.</string>
+    <string name="dropbox_not_connected">Dropbox nie je pripojený.</string>
+    <string name="dropbox_not_found">V Dropboxe táto poznámka nie je.</string>
+    <string name="dropbox_unreadable">Ani verzia v Dropboxe sa nedá prečítať.</string>
+    <string name="dropbox_changed">Poznámka sa medzitým zmenila, skús to znova.</string>
+    <string name="dropbox_reconnect">Dropbox treba znova pripojiť</string>
+    <string name="dropbox_restore_failed">Obnova sa nepodarila. Skontroluj pripojenie.</string>
+    <string name="dropbox_unknown_answer">Dropbox poslal neznámu odpoveď.</string>
+    <string name="sync_offline">Bez spojenia, skúsi sa znova</string>
+    <string name="sync_failed">Synchronizácia zlyhala</string>
+    <string name="sync_no_space">V Dropboxe nie je miesto</string>
+    <string name="sync_no_scope">Aplikácii v Dropboxe chýbajú oprávnenia</string>
+    <string name="sync_dropbox_error">Chyba Dropboxu (%1$d), skúsi sa znova</string>
+
+    <!-- Aktualizácia -->
+    <string name="update">Aktualizácia</string>
+    <string name="update_checking">Zisťujem, či je nová verzia…</string>
+    <string name="update_up_to_date">Máš najnovšiu verziu (%1$s).</string>
+    <string name="update_downloading">Sťahujem aktualizáciu</string>
+    <string name="version_label">%1$s, zostavenie %2$d</string>
+    <string name="update_available">Je dostupná nová verzia</string>
+    <string name="update_versions">Nová: %1$s\nNainštalovaná: %2$s</string>
+    <string name="update_info">Poznámky ostanú. Aplikácia sa pri inštalácii zavrie, potom ju znova otvor.</string>
+    <string name="update_permission">Najprv treba raz povoliť inštaláciu z tejto aplikácie. Otvorí sa nastavenie; po povolení sa vráť späť.</string>
+    <string name="update_install">Aktualizovať</string>
+    <string name="update_later">Neskôr</string>
+    <string name="update_check_failed">Novú verziu sa nepodarilo zistiť. Skontroluj pripojenie k internetu.</string>
+    <string name="update_not_saved">Poznámku sa nepodarilo uložiť, aktualizácia sa preto nespustila.</string>
+    <string name="update_failed">Aktualizácia sa nepodarila: %1$s</string>
+    <string name="update_no_installer">Systém neotvoril inštaláciu.</string>
+    <string name="install_play_protect">Inštaláciu zastavila kontrola aplikácií Google Play Protect. Skús to znova cez ⋮ › Skontrolovať aktualizáciu a v jej okne rozbaľ podrobnosti a zvoľ „Aj tak nainštalovať“. Aplikáciu neodinštaluj, prišiel by si o poznámky.</string>
+    <string name="install_conflict">Nová verzia má iný podpis, nedá sa nainštalovať. Aplikáciu neodinštaluj, prišiel by si o poznámky.</string>
+    <string name="install_storage">Na aktualizáciu nie je dosť miesta.</string>
+    <string name="install_blocked">Inštaláciu zablokovalo zariadenie.</string>
+    <string name="install_failed">Inštalácia zlyhala: %1$s</string>
+</resources>

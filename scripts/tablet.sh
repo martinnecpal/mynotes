@@ -28,7 +28,7 @@ case "${1:-}" in
     need_device
     ./gradlew --quiet installDebug
     adb shell am start -n "$PKG/$ACTIVITY" >/dev/null
-    echo "Spustené: Pero Poznámky DEBUG"
+    echo "Spustené: Inkuna DEBUG"
     ;;
   shot)
     need_device
