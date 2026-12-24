@@ -1,4 +1,4 @@
-# Privacy in Pero Poznámky
+# Privacy in Inkuna
 
 Applies to app version 0.11.1 and newer. Last changed: 24 December 2026. [Slovensky](SUKROMIE.md)
 

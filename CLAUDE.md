@@ -1,4 +1,7 @@
-# CLAUDE.md – Pero Poznámky
+# CLAUDE.md – Inkuna
+
+Do verzie 0.11.1 sa aplikácia volala Pero Poznámky. ID balíka `sk.peropoznamky`, názov `PeroPoznamky.apk` a repozitár `mynotes`
+ostávajú, inak by sa nainštalované aplikácie neaktualizovali.
 
 Android aplikácia na ručne písané poznámky so stylusom (S Pen).
 Cieľové zariadenie: **Samsung Galaxy Tab S11 Ultra** (Android 16, 14,6", S Pen bez Bluetooth).
@@ -201,7 +204,7 @@ Toto je najrýchlejší cyklus – Claude vidí obrazovku tabletu aj logy.
 
 - **Dve aplikácie v tablete:**
   - `sk.peropoznamky` – ostrá, používateľove skutočné poznámky, podpísaná release kľúčom (z CI).
-  - `sk.peropoznamky.debug` – „Pero Poznámky DEBUG“ (červenkastá ikona), lokálny debug kľúč, testovacie dáta.
+  - `sk.peropoznamky.debug` – „Inkuna DEBUG“ (červenkastá ikona), lokálny debug kľúč, testovacie dáta.
 - Pomocný skript `scripts/tablet.sh`:
   - `run` – zostaví, nainštaluje a spustí DEBUG verziu
   - `shot [súbor]` – screenshot tabletu (predvolene `build/tablet.png`), potom ho prečítaj nástrojom Read

@@ -1,16 +1,17 @@
-# Pero Poznámky
+# Inkuna – handwritten notes
 
 Simple handwritten notes for Android tablets with a stylus (S Pen).
 Tuned for the Samsung Galaxy Tab S11 Ultra (Android 16); needs Android 10 or newer.
 
 The app is in English, and in Slovak on devices set to Slovak. On Android 13 and newer you can pick the language
-in the system settings: Apps › Pero Poznámky › Language.
+in the system settings: Apps › Inkuna › Language.
 
 ## Installation
 
 1. On the tablet, open this link in Chrome:
    **https://github.com/martinnecpal/mynotes/releases/latest/download/PeroPoznamky.apk**
 2. When the download finishes, tap the notification (or open My Files › Downloads).
+   The file still has the app’s former name, Pero Poznámky.
 3. Allow installs from this source. If Play Protect shows a warning, expand the details and choose “Install anyway”.
 
 The app offers new versions by itself: tap **Update** and confirm the installation, your notes will be kept.
@@ -77,7 +78,7 @@ can only see its own folder.
 
 ## Development
 
-The test build **Pero Poznámky DEBUG** installs next to the release one (different package ID, its own notes).
+The test build **Inkuna DEBUG** installs next to the release one (different package ID, its own notes).
 With a tablet connected over adb: `scripts/tablet.sh run` (build and start), `shot` (screenshot),
 `log`, `crash`, `pr <number>` (test APK from a PR).
 

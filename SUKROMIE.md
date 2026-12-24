@@ -1,4 +1,4 @@
-# Súkromie v aplikácii Pero Poznámky
+# Súkromie v aplikácii Inkuna
 
 Platí pre aplikáciu od verzie 0.11.1. Posledná zmena: 24. 12. 2026. [English](PRIVACY.md)
 

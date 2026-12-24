@@ -238,7 +238,7 @@ private fun MainScreen(vm: NotesViewModel) {
                     onMove = { moveOpen = true },
                     onDelete = { deleteOpen = true },
                     onTrash = vm::openTrash,
-                    onExportAll = { backupLauncher.launch("Pero Poznamky ${SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())}.zip") },
+                    onExportAll = { backupLauncher.launch("Inkuna ${SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())}.zip") },
                     // Niektoré úložiská typ ZIP neurčia správne, preto aj všeobecný typ.
                     onImportAll = { restoreLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
                     onUpdate = vm.update?.let { it::checkNow },

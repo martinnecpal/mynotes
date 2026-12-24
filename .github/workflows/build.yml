@@ -97,7 +97,7 @@ jobs:
         run: |
           gh release create "v$VERSION_NAME-build${{ github.run_number }}" PeroPoznamky.apk \
             --target "${{ github.sha }}" \
-            --title "Pero Poznámky $VERSION_NAME (build ${{ github.run_number }})" \
+            --title "Inkuna $VERSION_NAME (build ${{ github.run_number }})" \
             --notes "Built automatically from commit ${{ github.sha }}." \
             --latest
 
