@@ -9,6 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import sk.peropoznamky.R
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
@@ -83,7 +84,7 @@ class UpdateTest {
         assertNull(installError(aborted, "INSTALL_FAILED_ABORTED: User rejected permissions"))
         assertNull(installError(aborted, null))
         val text = installError(aborted, "INSTALL_FAILED_VERIFICATION_FAILURE: Install not allowed for file:///data/app/vmdl870158939.tmp")
-        assertTrue("Play Protect" in text!!)
+        assertEquals(R.string.install_play_protect, text)
     }
 
     @Test fun checksOncePerInterval() {

@@ -1,19 +1,22 @@
-name: 💡 Nápad / nová funkcia
-description: Čo by aplikácia mala vedieť
+name: 💡 Idea / new feature
+description: What the app should be able to do
 labels: [nápad]
 body:
+  - type: markdown
+    attributes:
+      value: "Ideas are public. You can also write in Slovak."
   - type: textarea
     id: co
     attributes:
-      label: Čo chceš
-      description: Popíš to vlastnými slovami, pokojne aj s náčrtom.
+      label: What you would like
+      description: Describe it in your own words, a sketch is welcome too.
     validations:
       required: true
   - type: textarea
     id: preco
     attributes:
-      label: Prečo / kedy by si to použil
+      label: Why / when you would use it
   - type: textarea
     id: obrazok
     attributes:
-      label: Náčrt alebo príklad z inej aplikácie
+      label: Sketch or an example from another app

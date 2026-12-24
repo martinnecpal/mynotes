@@ -74,9 +74,9 @@ object NoteSerializer {
     fun read(input: InputStream): Note = try {
         readNote(input)
     } catch (e: EOFException) {
-        throw IOException(CORRUPT, e)
+        throw ProblemException(Problem.CORRUPT, e)
     } catch (e: UTFDataFormatException) {
-        throw IOException(CORRUPT, e)
+        throw ProblemException(Problem.CORRUPT, e)
     }
 
     private fun readNote(input: InputStream): Note {
@@ -135,18 +135,16 @@ object NoteSerializer {
         }
     }
 
-    private const val CORRUPT = "Poškodený súbor"
-
     private fun check(ok: Boolean) {
-        if (!ok) throw IOException(CORRUPT)
+        if (!ok) throw ProblemException(Problem.CORRUPT)
     }
 
     /** Vráti verziu súboru. */
     private fun checkHeader(d: DataInputStream): Int {
-        if (d.readInt() != MAGIC) throw IOException("Nie je to súbor poznámky")
+        if (d.readInt() != MAGIC) throw ProblemException(Problem.NOT_A_NOTE)
         val v = d.readInt()
         check(v >= 1)
-        if (v > VERSION) throw IOException("Novšia verzia súboru ($v)")
+        if (v > VERSION) throw ProblemException(Problem.NEWER_VERSION, arg = v)
         return v
     }
 }

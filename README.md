@@ -1,68 +1,90 @@
 # Pero Poznámky
 
-Jednoduché ručne písané poznámky pre Android tablet so stylusom (S Pen).
-Ladené na Samsung Galaxy Tab S11 Ultra (Android 16).
+Simple handwritten notes for Android tablets with a stylus (S Pen).
+Tuned for the Samsung Galaxy Tab S11 Ultra (Android 16); needs Android 10 or newer.
 
-## Inštalácia do tabletu
+The app is in English, and in Slovak on devices set to Slovak. On Android 13 and newer you can pick the language
+in the system settings: Apps › Pero Poznámky › Language.
 
-1. Na tablete otvor v Chrome:
+## Installation
+
+1. On the tablet, open this link in Chrome:
    **https://github.com/martinnecpal/mynotes/releases/latest/download/PeroPoznamky.apk**
-2. Po stiahnutí ťukni na oznámenie (alebo Moje súbory › Stiahnuté súbory).
-3. Povoľ inštaláciu z tohto zdroja a pri hláške Play Protect zvoľ „Aj tak nainštalovať“.
+2. When the download finishes, tap the notification (or open My Files › Downloads).
+3. Allow installs from this source. If Play Protect shows a warning, expand the details and choose “Install anyway”.
 
-Od verzie 0.5 aplikácia novšiu verziu ponúkne sama: ťukni na **Aktualizovať** a potvrď inštaláciu, poznámky zostanú.
-Pri prvej aktualizácii treba raz povoliť inštaláciu z tejto aplikácie. Skontrolovať sa dá aj ručne v menu ⋮.
-Ak sa ozve Play Protect, rozbaľ podrobnosti a zvoľ „Aj tak nainštalovať“.
-Staršia verzia sa aktualizuje rovnako ako pri prvej inštalácii.
+The app offers new versions by itself: tap **Update** and confirm the installation, your notes will be kept.
+For the first update you need to allow installs from this app, just once. You can also check by hand in the ⋮ menu.
 
-Čo aplikácia ukladá, kam sa pripája a ako údaje zmazať: [Súkromie](SUKROMIE.md).
+**Don’t uninstall the app if an update fails.** Uninstalling deletes your notes.
 
-## Ovládanie
+What the app stores, where it connects and how to delete your data: [Privacy](PRIVACY.md).
 
-| Čo | Ako |
+## For testers
+
+This is an early version and it may contain bugs. Don’t keep anything in it that you can’t afford to lose, and make
+a backup from time to time: ⋮ › Export all notes.
+
+What helps most is using it for your real notes. In particular, please try:
+
+- writing, highlighting and erasing, also while your palm rests on the screen
+- importing a PDF and writing on it, then exporting it
+- connecting your own Dropbox, ideally on two devices
+- deleting a note and restoring it from the trash
+- updating the app when it offers a new version
+
+Report bugs and ideas in [GitHub issues](https://github.com/martinnecpal/mynotes/issues/new/choose), or privately to the person who
+sent you the app. Please include your device model, the app version and the steps that led to the problem.
+**GitHub issues are public**, so check that your screenshots contain nothing private.
+
+## Controls
+
+| What | How |
 |---|---|
-| Písať | S Pen (hrúbka podľa tlaku) |
-| Gumovať | nástroj Guma, alebo podržať tlačidlo na pere |
-| Posúvať / zväčšiť | jeden prst / dva prsty |
-| Nájsť, čo je napísané | ikona „celý obsah“ hore, alebo náhľad dole v ľavom paneli (ťukni / ťahaj) |
-| Pôvodná veľkosť | tlačidlo „100 %“ |
-| Kresliť prstom | ikona ruky na lište |
-| Projekty | ťukni na názov nad zoznamom poznámok: otvoriť, vytvoriť alebo zmazať projekt (poznámky idú do koša) |
-| Presunúť poznámku | menu ⋮ › Presunúť do projektu |
-| Písať do PDF | menu ⋮ › Importovať PDF, vyber strany (najviac 32 MB); vznikne nová poznámka |
-| Obnoviť zmazanú poznámku | menu ⋮ › Kôš; poznámky v ňom ostanú 30 dní |
-| Export | menu ⋮ › PDF alebo PNG |
-| Zálohovať všetko | menu ⋮ › Exportovať všetky poznámky; vznikne súbor ZIP aj s projektmi |
-| Načítať zálohu | menu ⋮ › Importovať zo zálohy; existujúce poznámky sa neprepíšu |
+| Write | S Pen (line width follows pressure) |
+| Erase | the Eraser tool, or hold the button on the pen |
+| Scroll / zoom | one finger / two fingers |
+| Find what you have written | the “Show all content” icon at the top, or the preview at the bottom of the left panel (tap / drag) |
+| Original size | the “100%” button |
+| Draw with a finger | the hand icon in the toolbar |
+| Projects | tap the name above the note list to open, create or delete a project (its notes go to the trash) |
+| Move a note | ⋮ › Move to project |
+| Write on a PDF | ⋮ › Import PDF, choose the pages (up to 32 MB); a new note is created |
+| Restore a deleted note | ⋮ › Trash; notes stay there for 30 days |
+| Export | ⋮ › Export to PDF or as image (PNG) |
+| Back up everything | ⋮ › Export all notes; creates a ZIP file including projects |
+| Load a backup | ⋮ › Import from backup; existing notes are not overwritten |
 
-Poznámky sa ukladajú automaticky do tabletu (súbory `.ppn` v úložisku aplikácie).
+Notes are saved automatically on the device (`.ppn` files in the app’s storage).
 
-## Záloha a synchronizácia cez Dropbox
+## Backup and sync with your own Dropbox
 
-1. V zozname poznámok ťukni na **Pripojiť Dropbox** a potom na **Otvoriť Dropbox**.
-2. Prihlás sa, povoľ prístup a skopíruj zobrazený kód.
-3. Vráť sa do aplikácie, vlož kód a ťukni na **Pripojiť**.
+Everyone connects their own Dropbox account; a free one is enough. The author of the app can’t see your notes.
 
-To isté urob na každom zariadení s rovnakým účtom, ďalej sa poznámky synchronizujú samy. Aplikácia
-vidí v Dropboxe iba svoj priečinok.
+1. In the note list, tap **Connect Dropbox** and then **Open Dropbox**.
+2. Sign in, allow access and copy the code you are shown.
+3. Return to the app, paste the code and tap **Connect**.
 
-- Ak upravíš tú istú poznámku na dvoch zariadeniach naraz, ostanú obe verzie (jedna ako „kópia z iného zariadenia“).
-- Pod stavom synchronizácie vidno miesto v celom Dropboxe: zelená je obsadené, modrá voľné.
-- Poškodená poznámka ostane v zozname ako **Nečitateľná poznámka**. Ťukni na ňu a zvoľ **Obnoviť z Dropboxu**.
-- Každý projekt je v Dropboxe samostatný priečinok, poznámky bez projektu sú mimo nich.
-- Zmazanie poznámky alebo projektu sa prenesie na všetky zariadenia.
-- So šetričom batérie sa posledná zmena môže odoslať až pri ďalšom otvorení aplikácie.
+Do the same on each device with the same account; from then on notes sync by themselves. In Dropbox the app
+can only see its own folder.
 
-## Vývoj
+- If you edit the same note on two devices at once, both versions are kept (one as “copy from another device”).
+- Below the sync status you can see the space in your whole Dropbox: green is used, blue is free.
+- A damaged note stays in the list as **Unreadable note**. Tap it and choose **Restore from Dropbox**.
+- Each project is a separate folder in Dropbox; notes without a project are outside these folders.
+- Deleting a note or a project carries over to all your devices.
+- With battery saver on, the last change may only be uploaded the next time you open the app.
 
-Testovacia verzia **Pero Poznámky DEBUG** sa inštaluje vedľa ostrej (iné ID balíka, vlastné poznámky).
-S tabletom pripojeným cez adb: `scripts/tablet.sh run` (zostaviť a spustiť), `shot` (screenshot),
-`log`, `crash`, `pr <číslo>` (testovacie APK z PR).
+## Development
+
+The test build **Pero Poznámky DEBUG** installs next to the release one (different package ID, its own notes).
+With a tablet connected over adb: `scripts/tablet.sh run` (build and start), `shot` (screenshot),
+`log`, `crash`, `pr <number>` (test APK from a PR).
 
 - Kotlin, Jetpack Compose, [Jetpack Ink](https://developer.android.com/jetpack/androidx/releases/ink) 1.0
-- `./gradlew assembleRelease` – APK, `./gradlew testDebugUnitTest` – testy
-- Synchronizácia: `dropbox.appKey=…` v `local.properties`, v Actions Secret `DROPBOX_APP_KEY`; bez kľúča je vypnutá
-- Podpis: súbor `keystore.properties` (nie je v gite), inak debug kľúč
-- GitHub Actions (`.github/workflows/build.yml`) pri každom pushi do `main` spustí testy,
-  zostaví APK podpísané kľúčom zo Secrets `KEYSTORE_BASE64` a `KEYSTORE_PASSWORD`
-  a zverejní ho v Releases
+- `./gradlew assembleRelease` – APK, `./gradlew testDebugUnitTest` – tests
+- Texts: `app/src/main/res/values` (English, default) and `values-sk` (Slovak)
+- Sync: `dropbox.appKey=…` in `local.properties`, the `DROPBOX_APP_KEY` secret in Actions; without the key it is turned off
+- Signing: a `keystore.properties` file (not in git), otherwise the debug key
+- On every push to `main`, GitHub Actions (`.github/workflows/build.yml`) runs the tests,
+  builds an APK signed with the key from the `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD` secrets and publishes it in Releases

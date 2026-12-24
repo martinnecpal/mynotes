@@ -97,8 +97,8 @@ jobs:
         run: |
           gh release create "v$VERSION_NAME-build${{ github.run_number }}" PeroPoznamky.apk \
             --target "${{ github.sha }}" \
-            --title "Pero Poznámky $VERSION_NAME (zostavenie ${{ github.run_number }})" \
-            --notes "Automaticky zostavené z commitu ${{ github.sha }}." \
+            --title "Pero Poznámky $VERSION_NAME (build ${{ github.run_number }})" \
+            --notes "Built automatically from commit ${{ github.sha }}." \
             --latest
 
       - name: Testovacie vydanie (PR)

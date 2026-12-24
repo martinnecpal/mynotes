@@ -11,6 +11,7 @@
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:localeConfig="@xml/locales_config"
         android:supportsRtl="true">
         <activity
             android:name=".MainActivity"

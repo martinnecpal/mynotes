@@ -9,8 +9,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import sk.peropoznamky.BackupState
+import sk.peropoznamky.R
 
 /** Priebeh a výsledok exportu alebo importu všetkých poznámok. */
 @Composable
@@ -31,7 +33,7 @@ fun BackupDialog(state: BackupState, onClose: () -> Unit) {
             onDismissRequest = onClose,
             title = { Text(state.title) },
             text = { Text(state.message) },
-            confirmButton = { TextButton(onClick = onClose) { Text("Zavrieť") } },
+            confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
         )
     }
 }

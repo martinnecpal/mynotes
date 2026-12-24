@@ -14,9 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import sk.peropoznamky.BuildConfig
+import sk.peropoznamky.R
 import sk.peropoznamky.update.AppRelease
 import sk.peropoznamky.update.UpdateManager
 import sk.peropoznamky.update.UpdateState
@@ -26,15 +28,15 @@ import sk.peropoznamky.update.UpdateState
 fun UpdateDialogs(update: UpdateManager, save: suspend () -> Boolean) {
     when (val s = update.state) {
         UpdateState.Idle -> {}
-        UpdateState.Checking -> Message("Zisťujem, či je nová verzia…", "Zrušiť", update::dismiss)
-        UpdateState.UpToDate -> Message("Máš najnovšiu verziu (${versionLabel(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)}).", "Zavrieť", update::dismiss)
-        is UpdateState.Failed -> Message(s.message, "Zavrieť", update::dismiss)
+        UpdateState.Checking -> Message(stringResource(R.string.update_checking), stringResource(R.string.cancel), update::dismiss)
+        UpdateState.UpToDate -> Message(stringResource(R.string.update_up_to_date, versionLabel(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)), stringResource(R.string.close), update::dismiss)
+        is UpdateState.Failed -> Message(s.message, stringResource(R.string.close), update::dismiss)
         is UpdateState.Available -> AvailableDialog(update, s.release, save)
         is UpdateState.Downloading -> AlertDialog(
             onDismissRequest = {},
-            title = { Text("Sťahujem aktualizáciu") },
+            title = { Text(stringResource(R.string.update_downloading)) },
             text = { LinearProgressIndicator(progress = { s.progress }, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = { TextButton(onClick = update::dismiss) { Text("Zrušiť") } },
+            confirmButton = { TextButton(onClick = update::dismiss) { Text(stringResource(R.string.cancel)) } },
         )
         is UpdateState.Confirm -> {
             val ctx = LocalContext.current
@@ -46,12 +48,13 @@ fun UpdateDialogs(update: UpdateManager, save: suspend () -> Boolean) {
     }
 }
 
-private fun versionLabel(name: String, code: Int) = "$name, zostavenie ${code - AppRelease.BUILD_OFFSET}"
+@Composable
+private fun versionLabel(name: String, code: Int) = stringResource(R.string.version_label, name, code - AppRelease.BUILD_OFFSET)
 
 @Composable
 private fun Message(text: String, button: String, onClose: () -> Unit) = AlertDialog(
     onDismissRequest = onClose,
-    title = { Text("Aktualizácia") },
+    title = { Text(stringResource(R.string.update)) },
     text = { Text(text) },
     confirmButton = { TextButton(onClick = onClose) { Text(button) } },
 )
@@ -67,13 +70,18 @@ private fun AvailableDialog(update: UpdateManager, release: AppRelease, save: su
         onDismissRequest = { update.later(release) },
         // Dotyk vedľa (napr. dlaňou pri písaní) nesmie ponuku odložiť.
         properties = DialogProperties(dismissOnClickOutside = false),
-        title = { Text("Je dostupná nová verzia") },
+        title = { Text(stringResource(R.string.update_available)) },
         text = {
             Text(
-                "Nová: ${versionLabel(release.name, release.versionCode)}\n" +
-                    "Nainštalovaná: ${versionLabel(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)}\n\n" +
-                    "Poznámky ostanú. Aplikácia sa pri inštalácii zavrie, potom ju znova otvor." +
-                    if (allowed) "" else "\n\nNajprv treba raz povoliť inštaláciu z tejto aplikácie. Otvorí sa nastavenie; po povolení sa vráť späť.",
+                listOfNotNull(
+                    stringResource(
+                        R.string.update_versions,
+                        versionLabel(release.name, release.versionCode),
+                        versionLabel(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                    ),
+                    stringResource(R.string.update_info),
+                    if (allowed) null else stringResource(R.string.update_permission),
+                ).joinToString("\n\n"),
             )
         },
         confirmButton = {
@@ -86,8 +94,8 @@ private fun AvailableDialog(update: UpdateManager, release: AppRelease, save: su
                         update.install(release, save) // povolenie si vypýta systémový inštalátor
                     }
                 }
-            }) { Text("Aktualizovať") }
+            }) { Text(stringResource(R.string.update_install)) }
         },
-        dismissButton = { TextButton(onClick = { update.later(release) }) { Text("Neskôr") } },
+        dismissButton = { TextButton(onClick = { update.later(release) }) { Text(stringResource(R.string.update_later)) } },
     )
 }

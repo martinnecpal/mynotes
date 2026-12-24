@@ -1,6 +1,6 @@
 # Súkromie v aplikácii Pero Poznámky
 
-Platí pre aplikáciu od verzie 0.11.1. Posledná zmena: 24. 12. 2026.
+Platí pre aplikáciu od verzie 0.11.1. Posledná zmena: 24. 12. 2026. [English](PRIVACY.md)
 
 **V skratke:** Poznámky sú v tvojom zariadení a do tvojho Dropboxu idú, iba ak ho pripojíš. Autor aplikácie
 nemá vlastný server a k tvojim poznámkam sa nedostane. V aplikácii nie sú reklamy, meranie používania

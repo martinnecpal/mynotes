@@ -2,6 +2,8 @@ package sk.peropoznamky.update
 
 import org.json.JSONException
 import org.json.JSONObject
+import sk.peropoznamky.model.Problem
+import sk.peropoznamky.model.ProblemException
 import java.io.IOException
 import java.io.OutputStream
 import java.net.HttpURLConnection
@@ -48,7 +50,7 @@ class ReleaseClient(private val latestUrl: String = "https://api.github.com/repo
                 }
             }
             val hex = sha.digest().joinToString("") { "%02x".format(it) }
-            if (total != r.size || (r.sha256 != null && r.sha256 != hex)) throw IOException("stiahnutý súbor je poškodený")
+            if (total != r.size || (r.sha256 != null && r.sha256 != hex)) throw ProblemException(Problem.DOWNLOAD)
         } finally {
             c.disconnect()
         }

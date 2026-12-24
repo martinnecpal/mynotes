@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import sk.peropoznamky.PdfDoc
 import sk.peropoznamky.PdfImport
+import sk.peropoznamky.R
 import sk.peropoznamky.model.PageRanges
 
 private const val THUMB_SIDE = 360
@@ -66,18 +68,18 @@ fun PdfImportDialog(import: PdfImport, onDismiss: () -> Unit, onConfirm: (Set<In
             shape = RoundedCornerShape(24.dp),
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Importovať PDF", style = MaterialTheme.typography.headlineSmall)
-                Text("${import.title} · počet strán: $count", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.import_pdf), style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.pdf_title, import.title, count), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         text, { text = it },
-                        label = { Text("Strany, napr. 1-3, 5") },
+                        label = { Text(stringResource(R.string.pdf_pages)) },
                         isError = parsed == null,
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { text = PageRanges.format(all) }) { Text("Všetky") }
-                    TextButton(onClick = { text = "" }) { Text("Žiadne") }
+                    TextButton(onClick = { text = PageRanges.format(all) }) { Text(stringResource(R.string.pdf_all)) }
+                    TextButton(onClick = { text = "" }) { Text(stringResource(R.string.pdf_none)) }
                 }
                 LazyVerticalGrid(
                     GridCells.Adaptive(130.dp),
@@ -92,9 +94,9 @@ fun PdfImportDialog(import: PdfImport, onDismiss: () -> Unit, onConfirm: (Set<In
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onDismiss) { Text("Zrušiť") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
                     Button(onClick = { onConfirm(selected) }, enabled = selected.isNotEmpty(), modifier = Modifier.padding(start = 8.dp)) {
-                        Text("Importovať (${selected.size})")
+                        Text(stringResource(R.string.pdf_import_count, selected.size))
                     }
                 }
             }

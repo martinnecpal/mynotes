@@ -29,8 +29,8 @@ class CorruptFileTest {
     private fun read(bytes: ByteArray) = NoteSerializer.read(bytes.inputStream())
 
     private fun assertCorrupt(what: String, bytes: ByteArray) {
-        val e = assertThrows(what, IOException::class.java) { read(bytes) }
-        assertEquals(what, "Poškodený súbor", e.message)
+        val e = assertThrows(what, ProblemException::class.java) { read(bytes) }
+        assertEquals(what, Problem.CORRUPT, e.problem)
     }
 
     private fun pdfNote() = Note(
